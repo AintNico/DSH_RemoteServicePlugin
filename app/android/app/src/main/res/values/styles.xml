@@ -56,6 +56,10 @@
         <item name="android:textColor">@color/accent</item>
         <item name="android:background">@drawable/bg_button_panel</item>
         <item name="android:stateListAnimator">@null</item>
+        <!-- Fixed-height buttons otherwise sit slightly high: centre the label and drop the
+             extra font padding that shifts it. -->
+        <item name="android:gravity">center</item>
+        <item name="android:includeFontPadding">false</item>
         <item name="android:minWidth">0dp</item>
         <item name="android:minHeight">0dp</item>
         <item name="android:paddingStart">12dp</item>

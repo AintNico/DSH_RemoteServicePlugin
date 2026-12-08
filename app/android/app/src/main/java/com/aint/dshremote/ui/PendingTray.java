@@ -192,24 +192,36 @@ public final class PendingTray {
 
                 button.setOnClickListener(v -> {
                     LinkedHashSet<String> bucket = selected.get(qid);
-                    if (bucket == null) {
+                    if (bucket == null || !button.isEnabled()) {
                         return;
                     }
                     if (!multi) {
+                        // Single choice: clear the other options in this question first.
+                        for (int k = 0; k < optionsBox.getChildCount(); k++) {
+                            View child = optionsBox.getChildAt(k);
+                            if (child instanceof Button && child != button) {
+                                Object tag = child.getTag();
+                                if (tag != null) {
+                                    renderOption((Button) child, String.valueOf(tag), false);
+                                }
+                            }
+                        }
                         bucket.clear();
                     }
-                    if (!bucket.remove(optionLabel)) {
+                    if (bucket.contains(optionLabel)) {
+                        bucket.remove(optionLabel);
+                        renderOption(button, optionLabel, false);
+                    } else {
                         bucket.add(optionLabel);
+                        renderOption(button, optionLabel, true);
                     }
-                    button.setSelected(bucket.contains(optionLabel));
-                    button.setTextColor(UiKit.color(host.activity(),
-                            bucket.contains(optionLabel) ? R.color.accent : R.color.text));
 
                     // One question with a single choice: the tap itself is the answer.
                     if (singleQuickAnswer && !multi && !bucket.isEmpty()) {
                         submitQuestion(id, selected, customFields, card);
                     }
                 });
+                button.setTag(optionLabel);
             }
 
             EditText custom = new EditText(host.activity());
@@ -289,19 +301,74 @@ public final class PendingTray {
     }
 
     private void answerQuestion(String id, JSONArray answers, View card) {
+        // Freeze first: the user gets an immediate "提交中…" instead of an inert card.
+        setQuestionBusy(card, "提交中…");
         host.io().execute(() -> {
+            boolean ok = true;
             try {
                 host.api().answerQuestion(id, answers);
             } catch (Exception exception) {
+                ok = false;
                 host.main().post(() -> host.toast(host.friendly(exception)));
             }
+            final boolean success = ok;
             host.main().post(() -> {
-                store.questions().remove(id);
-                questionViews.remove(id);
-                approvalBox.removeView(card);
-                update();
+                if (!success) {
+                    restoreQuestion(card);
+                    return;
+                }
+                // Show the confirmation for a moment before the card leaves the tray.
+                Button submit = card.findViewById(R.id.question_submit);
+                submit.setEnabled(false);
+                submit.setText("已提交 ✓");
+                host.main().postDelayed(() -> removeQuestionCard(id, card), 650);
             });
         });
+    }
+
+    /**
+     * Selected options are filled and ticked; unselected ones stay plain. Colour alone was
+     * too subtle to tell whether a tap registered.
+     */
+    private void renderOption(Button button, String label, boolean picked) {
+        button.setSelected(picked);
+        button.setText(picked ? "✓ " + label : label);
+        if (picked) {
+            button.setBackgroundResource(R.drawable.bg_button_accent);
+            button.setTextColor(UiKit.color(host.activity(), R.color.white));
+        } else {
+            button.setBackgroundResource(R.drawable.bg_button_panel);
+            button.setTextColor(UiKit.color(host.activity(), R.color.text));
+        }
+    }
+
+    /** Freezes a question card while its answer is in flight, so a second tap cannot race it. */
+    private void setQuestionBusy(View card, String submitText) {
+        LinearLayout optionsBox = card.findViewById(R.id.question_options);
+        for (int i = 0; i < optionsBox.getChildCount(); i++) {
+            View child = optionsBox.getChildAt(i);
+            child.setEnabled(false);
+        }
+        Button submit = card.findViewById(R.id.question_submit);
+        submit.setEnabled(false);
+        submit.setText(submitText);
+    }
+
+    private void restoreQuestion(View card) {
+        LinearLayout optionsBox = card.findViewById(R.id.question_options);
+        for (int i = 0; i < optionsBox.getChildCount(); i++) {
+            optionsBox.getChildAt(i).setEnabled(true);
+        }
+        Button submit = card.findViewById(R.id.question_submit);
+        submit.setEnabled(true);
+        submit.setText("提交");
+    }
+
+    private void removeQuestionCard(String id, View card) {
+        store.questions().remove(id);
+        questionViews.remove(id);
+        approvalBox.removeView(card);
+        update();
     }
 
     /** Short label for a session id, using the cached workspace listing. */
@@ -335,18 +402,44 @@ public final class PendingTray {
     }
 
     private void answer(String id, String outcome, View card) {
+        Button allow = card.findViewById(R.id.approval_allow);
+        Button deny = card.findViewById(R.id.approval_deny);
+        boolean allowing = "allowed-once".equals(outcome);
+
+        // A tap must be acknowledged immediately: the buttons lock and the pressed one says
+        // what was chosen, instead of the card vanishing with no confirmation.
+        allow.setEnabled(false);
+        deny.setEnabled(false);
+        (allowing ? allow : deny).setText(allowing ? "已允许 ✓" : "已拒绝 ✓");
+        (allowing ? deny : allow).setText("…");
+        allow.setAlpha(allowing ? 1f : 0.5f);
+        deny.setAlpha(allowing ? 0.5f : 1f);
+
         host.io().execute(() -> {
+            boolean ok = true;
             try {
                 host.api().answer(id, outcome);
             } catch (Exception exception) {
+                ok = false;
                 host.main().post(() -> host.toast(host.friendly(exception)));
             }
+            final boolean success = ok;
             host.main().post(() -> {
-                store.approvals().remove(id);
-                update();
-                approvalViews.remove(id);
-                approvalBox.removeView(card);
-                update();
+                if (!success) {
+                    allow.setEnabled(true);
+                    deny.setEnabled(true);
+                    allow.setAlpha(1f);
+                    deny.setAlpha(1f);
+                    allow.setText("允许一次");
+                    deny.setText("拒绝");
+                    return;
+                }
+                host.main().postDelayed(() -> {
+                    store.approvals().remove(id);
+                    approvalViews.remove(id);
+                    approvalBox.removeView(card);
+                    update();
+                }, 650);
             });
         });
     }
