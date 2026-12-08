@@ -141,6 +141,7 @@ public final class PendingTray {
         // One map per question keeps the selection state without extra view lookups.
         Map<String, LinkedHashSet<String>> selected = new HashMap<>();
         Map<String, EditText> customFields = new HashMap<>();
+        Map<String, java.util.List<Button>> buttonsByQuestion = new HashMap<>();
         boolean singleQuickAnswer = items.length() == 1;
 
         for (int i = 0; i < items.length(); i++) {
@@ -196,13 +197,15 @@ public final class PendingTray {
                         return;
                     }
                     if (!multi) {
-                        // Single choice: clear the other options in this question first.
-                        for (int k = 0; k < optionsBox.getChildCount(); k++) {
-                            View child = optionsBox.getChildAt(k);
-                            if (child instanceof Button && child != button) {
-                                Object tag = child.getTag();
-                                if (tag != null) {
-                                    renderOption((Button) child, String.valueOf(tag), false);
+                        // Single choice: clear the other options of THIS question only.
+                        java.util.List<Button> siblings = buttonsByQuestion.get(qid);
+                        if (siblings != null) {
+                            for (Button sibling : siblings) {
+                                if (sibling != button) {
+                                    Object tag = sibling.getTag();
+                                    if (tag != null) {
+                                        renderOption(sibling, String.valueOf(tag), false);
+                                    }
                                 }
                             }
                         }
@@ -222,6 +225,7 @@ public final class PendingTray {
                     }
                 });
                 button.setTag(optionLabel);
+                buttonsByQuestion.computeIfAbsent(qid, key -> new ArrayList<>()).add(button);
             }
 
             EditText custom = new EditText(host.activity());
