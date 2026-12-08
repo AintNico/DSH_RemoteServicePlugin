@@ -174,6 +174,23 @@ public final class Api {
      * Answers one parked user question. {@code answers} is the array the card collected,
      * shaped like {@code [{ id, selected: [...], custom }]}.
      */
+    /**
+     * Everything still waiting for an answer on the plugin side. The live stream only carries
+     * events that happen while it is connected, so the clients re-read these on every
+     * (re)connect instead of assuming they saw every frame.
+     */
+    public JSONArray pendingApprovals() throws IOException {
+        JSONObject payload = request("/api/approvals", "GET", null);
+        JSONArray items = payload.optJSONArray("approvals");
+        return items == null ? new JSONArray() : items;
+    }
+
+    public JSONArray pendingQuestions() throws IOException {
+        JSONObject payload = request("/api/questions", "GET", null);
+        JSONArray items = payload.optJSONArray("questions");
+        return items == null ? new JSONArray() : items;
+    }
+
     public boolean answerQuestion(String questionId, JSONArray answers) throws IOException {
         try {
             JSONObject body = new JSONObject();

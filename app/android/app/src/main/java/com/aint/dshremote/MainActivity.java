@@ -24,6 +24,7 @@ import com.aint.dshremote.ui.ScreenHost;
 import com.aint.dshremote.ui.SessionsScreen;
 import com.aint.dshremote.ui.UiKit;
 
+import org.json.JSONArray;
 import org.json.JSONObject;
 
 import java.util.ArrayList;
@@ -63,10 +64,8 @@ public class MainActivity extends Activity implements ScreenHost, LiveLink.Liste
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         prefs = new Prefs(this);
-        // Pending cards belong to the activity run, exactly like the old fields: a recreated
-        // activity starts with an empty tray and only live frames fill it again.
-        PendingStore.get().approvals().clear();
-        PendingStore.get().questions().clear();
+        // Pending cards are no longer dropped on recreation: they are re-read from the plugin
+        // on every connect, so a rotation or a cold start recovers anything still waiting.
         LiveLink.get().addListener(this);
         requestNotificationPermission();
 
@@ -194,6 +193,8 @@ public class MainActivity extends Activity implements ScreenHost, LiveLink.Liste
         api = new Api(prefs.server(), prefs.token());
         startRemoteService();
         showSessions();
+        // Pick up anything that is already waiting before the first frame arrives.
+        syncPending();
     }
 
     private void startRemoteService() {
@@ -331,6 +332,9 @@ public class MainActivity extends Activity implements ScreenHost, LiveLink.Liste
         this.sessionId = sessionId;
         chat = new ChatScreen(this, sessionId, title, sessionNames, initialShare, this::onBackPressed);
         chat.show();
+        // The tray renders what is in the store; a sync covers anything that arrived while
+        // no chat was open (or while the stream was down).
+        syncPending();
     }
 
     /** Lets the screen that is being replaced stop touching shared state on late responses. */
@@ -394,6 +398,7 @@ public class MainActivity extends Activity implements ScreenHost, LiveLink.Liste
             String approvalId = frame.optString("id");
             if (!approvalId.isEmpty()) PendingStore.get().approvals().put(approvalId, frame);
             if (chat != null) chat.addApproval(frame);
+            else toastPending(frame);
         } else if ("approval-resolved".equals(kind)) {
             String resolvedId = frame.optString("id");
             PendingStore.get().approvals().remove(resolvedId);
@@ -402,6 +407,7 @@ public class MainActivity extends Activity implements ScreenHost, LiveLink.Liste
             String questionId = frame.optString("id");
             if (!questionId.isEmpty()) PendingStore.get().questions().put(questionId, frame);
             if (chat != null) chat.addQuestion(frame);
+            else toastPending(frame);
         } else if ("question-resolved".equals(kind)) {
             String questionId = frame.optString("id");
             PendingStore.get().questions().remove(questionId);
@@ -412,10 +418,66 @@ public class MainActivity extends Activity implements ScreenHost, LiveLink.Liste
         }
     }
 
+    /**
+     * The stream only carries events that happen while it is connected, so every (re)connect
+     * and every chat entry re-reads what is still waiting. Without this, a card raised while
+     * the phone was asleep or the app was closed simply never appeared.
+     */
+    private void syncPending() {
+        final Api current = api;
+        if (current == null || prefs.token().isEmpty()) {
+            return;
+        }
+        io.execute(() -> {
+            JSONArray approvals = null;
+            JSONArray questions = null;
+            try {
+                approvals = current.pendingApprovals();
+            } catch (Exception ignored) {
+                // Offline: the next connect retries.
+            }
+            try {
+                questions = current.pendingQuestions();
+            } catch (Exception ignored) {
+                // Offline: the next connect retries.
+            }
+            final JSONArray fetchedApprovals = approvals;
+            final JSONArray fetchedQuestions = questions;
+            main.post(() -> {
+                if (fetchedApprovals != null) {
+                    for (int i = 0; i < fetchedApprovals.length(); i++) {
+                        JSONObject frame = fetchedApprovals.optJSONObject(i);
+                        if (frame == null || frame.optString("id").isEmpty()) continue;
+                        PendingStore.get().approvals().put(frame.optString("id"), frame);
+                        if (chat != null) chat.addApproval(frame);
+                    }
+                }
+                if (fetchedQuestions != null) {
+                    for (int i = 0; i < fetchedQuestions.length(); i++) {
+                        JSONObject frame = fetchedQuestions.optJSONObject(i);
+                        if (frame == null || frame.optString("id").isEmpty()) continue;
+                        PendingStore.get().questions().put(frame.optString("id"), frame);
+                        if (chat != null) chat.addQuestion(frame);
+                    }
+                }
+            });
+        });
+    }
+
+    /** Nothing to render outside a chat, so at least say something is waiting. */
+    private void toastPending(JSONObject frame) {
+        String tool = frame.optString("toolName", "");
+        String text = tool.isEmpty() ? "有新的待处理请求，打开会话查看" : "待审批：" + tool;
+        Toast.makeText(this, text, Toast.LENGTH_SHORT).show();
+    }
+
     @Override
     public void onConnection(boolean connected) {
         if (chat != null) chat.onConnection(connected);
         else if (sessionsVisible()) sessions.onConnection(connected);
+        if (connected) {
+            syncPending();
+        }
     }
 
     // ---------- ScreenHost ----------
