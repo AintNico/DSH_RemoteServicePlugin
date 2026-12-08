@@ -3,11 +3,12 @@ import assert from 'node:assert/strict'
 import { createQuestionBroker, installQuestionObserver } from '../lib/questions.js'
 
 /** Collects every frame the broker broadcasts so a test can assert on them. */
-function harness({ timeoutMs = 5000 } = {}) {
+function harness({ timeoutMs = 5000, isPhoneActive = () => true } = {}) {
   const frames = []
   const broker = createQuestionBroker({
     broadcast: (payload) => frames.push(payload),
     timeoutMs,
+    isPhoneActive,
   })
   return { broker, frames }
 }
@@ -74,6 +75,24 @@ test('an empty question list never parks the waterfall', async () => {
   assert.equal(delegated, 1)
   assert.equal(frames.length, 0, 'nothing is broadcast when there is nothing to ask')
   assert.deepEqual(result, { answers: [] })
+})
+
+test('a request is delegated at once while the phone is not in front', async () => {
+  const { broker, frames } = harness({ isPhoneActive: () => false })
+  let delegated = 0
+
+  const result = await broker.request(
+    { questions: [{ id: 'plan', question: '选哪个？', options: [{ label: 'A' }] }] },
+    async () => {
+      delegated += 1
+      return 'native-outcome'
+    },
+  )
+
+  assert.equal(delegated, 1, 'the DSH answerer runs immediately')
+  assert.equal(frames.length, 0, 'the phone is not bothered with an unanswerable card')
+  assert.equal(result, 'native-outcome')
+  assert.equal(broker.list().length, 0)
 })
 
 test('answers for unknown questions or options are refused', () => {

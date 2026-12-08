@@ -154,13 +154,31 @@ public class MainActivity extends Activity implements ScreenHost, LiveLink.Liste
     protected void onResume() {
         super.onResume();
         LiveLink.get().setAppVisible(true);
+        // While the app is in front the plugin holds approvals/questions for the phone; in
+        // the background it hands them to the DSH window immediately.
+        sendPresence(true);
         if (sessionsVisible() && api != null) sessions.loadSessions();
     }
 
     @Override
     protected void onPause() {
         LiveLink.get().setAppVisible(false);
+        sendPresence(false);
         super.onPause();
+    }
+
+    private void sendPresence(boolean visible) {
+        final Api current = api;
+        if (current == null || prefs.token().isEmpty()) {
+            return;
+        }
+        io.execute(() -> {
+            try {
+                current.presence(visible);
+            } catch (Exception ignored) {
+                // Best effort: the plugin treats silence as "not in front".
+            }
+        });
     }
 
     @Override

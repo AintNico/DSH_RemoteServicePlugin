@@ -175,6 +175,20 @@ public final class Api {
      * shaped like {@code [{ id, selected: [...], custom }]}.
      */
     /**
+     * Tells the plugin whether the app is in front of the user. It only holds approvals and
+     * questions while this is true, so the DSH window keeps showing its own cards otherwise.
+     */
+    public void presence(boolean visible) throws IOException {
+        try {
+            JSONObject body = new JSONObject();
+            body.put("visible", visible);
+            request("/api/presence", "POST", body);
+        } catch (JSONException error) {
+            throw new IOException(error);
+        }
+    }
+
+    /**
      * Everything still waiting for an answer on the plugin side. The live stream only carries
      * events that happen while it is connected, so the clients re-read these on every
      * (re)connect instead of assuming they saw every frame.
