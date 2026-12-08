@@ -77,14 +77,14 @@
                 style="@style/Text.Body"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="接管审批" />
+                android:text="接管审批与提问" />
 
             <TextView
                 style="@style/Text.Hint"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="2dp"
-                android:text="开启且 App 在前台时，审批先推给手机；关闭后审批只在电脑上出现。" />
+                android:text="开启且 App 在前台时，审批和问题先推给手机；关闭后它们只在电脑上出现。" />
 
         </LinearLayout>
 
