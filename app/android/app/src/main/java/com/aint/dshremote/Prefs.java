@@ -40,6 +40,15 @@ public final class Prefs {
         prefs.edit().putString("server", server).apply();
     }
 
+    /** Settings: whether the session list also shows sessions archived in DSH. */
+    public boolean showArchived() {
+        return prefs.getBoolean("showArchived", false);
+    }
+
+    public void setShowArchived(boolean show) {
+        prefs.edit().putBoolean("showArchived", show).apply();
+    }
+
     public void save(String server, String token) {
         prefs.edit().putString("server", server).putString("token", token).apply();
     }

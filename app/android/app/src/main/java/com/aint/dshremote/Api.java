@@ -133,7 +133,16 @@ public final class Api {
 
     /** Sessions grouped exactly like the DSH sidebar: workspace sections plus ungrouped ones. */
     public JSONObject workspaces() throws IOException {
-        return request("/api/workspaces", "GET", null);
+        return workspaces(false);
+    }
+
+    /**
+     * The task list. Archived sessions are hidden unless asked for; the plugin keeps the
+     * archive set in sync with DSH and filters server-side.
+     */
+    public JSONObject workspaces(boolean includeArchived) throws IOException {
+        String path = includeArchived ? "/api/workspaces?includeArchived=1" : "/api/workspaces";
+        return request(path, "GET", null);
     }
 
     public JSONArray messages(String sessionId) throws IOException {

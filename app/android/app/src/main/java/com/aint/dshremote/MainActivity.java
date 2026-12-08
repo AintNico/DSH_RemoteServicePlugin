@@ -171,9 +171,12 @@ public class MainActivity extends Activity implements ScreenHost, LiveLink.Liste
         io.shutdownNow();
     }
 
-    /** Gesture or key back: leave the conversation first, then the app. */
+    /** Gesture or key back: drawer first, then the conversation, then the app. */
     @Override
     public void onBackPressed() {
+        if (sessions != null && sessions.visible() && sessions.closeDrawerIfOpen()) {
+            return;
+        }
         if (sessionId == null) {
             super.onBackPressed();
             return;
