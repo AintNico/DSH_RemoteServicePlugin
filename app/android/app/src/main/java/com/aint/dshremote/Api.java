@@ -175,6 +175,27 @@ public final class Api {
      * shaped like {@code [{ id, selected: [...], custom }]}.
      */
     /**
+     * Plugin-side runtime switches. `approvalTakeover` is the one the settings drawer flips.
+     */
+    public JSONObject settings() throws IOException {
+        JSONObject payload = request("/api/settings", "GET", null);
+        JSONObject settings = payload.optJSONObject("settings");
+        return settings == null ? new JSONObject() : settings;
+    }
+
+    public JSONObject setApprovalTakeover(boolean enabled) throws IOException {
+        try {
+            JSONObject body = new JSONObject();
+            body.put("approvalTakeover", enabled);
+            JSONObject payload = request("/api/settings", "POST", body);
+            JSONObject settings = payload.optJSONObject("settings");
+            return settings == null ? new JSONObject() : settings;
+        } catch (JSONException error) {
+            throw new IOException(error);
+        }
+    }
+
+    /**
      * Tells the plugin whether the app is in front of the user. It only holds approvals and
      * questions while this is true, so the DSH window keeps showing its own cards otherwise.
      */

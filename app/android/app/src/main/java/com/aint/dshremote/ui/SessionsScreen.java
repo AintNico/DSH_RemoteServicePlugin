@@ -38,6 +38,8 @@ public final class SessionsScreen {
     private TextView sessionStatus;
     private EdgeDrawer drawer;
     private View drawerPanel;
+    /** Guards the switch listener while its value is being set from the server. */
+    private boolean bindingTakeover;
     private static final int DRAWER_WIDTH_DP = 300;
     private long lastSessionRefresh;
     private long refreshStartedAt;
@@ -86,6 +88,26 @@ public final class SessionsScreen {
             host.prefs().setShowArchived(checked);
             loadSessions(true);
         });
+
+        // The takeover switch lives on the plugin, not in local prefs: it decides whether the
+        // DSH window sees its own approval card, which is a property of the host machine.
+        Switch takeover = drawerPanel.findViewById(R.id.settings_takeover_switch);
+        takeover.setEnabled(false);
+        takeover.setOnCheckedChangeListener((button, checked) -> {
+            if (bindingTakeover) {
+                return;
+            }
+            button.setEnabled(false);
+            host.io().execute(() -> {
+                try {
+                    host.api().setApprovalTakeover(checked);
+                } catch (Exception exception) {
+                    host.main().post(() -> host.toast(host.friendly(exception)));
+                }
+                loadTakeover(takeover);
+            });
+        });
+        loadTakeover(takeover);
         drawerPanel.findViewById(R.id.settings_close).setOnClickListener(v -> drawer.close());
         drawer.setPanel(drawerPanel);
     }
@@ -97,6 +119,28 @@ public final class SessionsScreen {
         }
         drawer.close();
         return true;
+    }
+
+    /** Reads the plugin's current takeover setting; the switch stays disabled while loading. */
+    private void loadTakeover(Switch toggle) {
+        if (host.api() == null) {
+            return;
+        }
+        host.io().execute(() -> {
+            boolean enabled = true;
+            try {
+                enabled = host.api().settings().optBoolean("approvalTakeover", true);
+            } catch (Exception ignored) {
+                // Offline: leave the default and let the next open retry.
+            }
+            final boolean value = enabled;
+            host.main().post(() -> {
+                bindingTakeover = true;
+                toggle.setChecked(value);
+                bindingTakeover = false;
+                toggle.setEnabled(true);
+            });
+        });
     }
 
     /** The router is leaving this screen; late responses must not touch shared state anymore. */
