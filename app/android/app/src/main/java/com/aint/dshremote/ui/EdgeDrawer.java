@@ -12,20 +12,20 @@ import android.widget.FrameLayout;
 /**
  * Left-edge drawer without AndroidX.
  *
- * Closed by default and with no visible button: a rightward drag that starts within
- * {@link #EDGE_DP} of the left edge pulls the panel out, and releasing past half way (or
- * flicking) settles it open. The scrim takes taps to close.
+ * Closed by default and with no visible button: a rightward drag that starts anywhere in the
+ * left half of the screen pulls the panel out, and releasing past half way (or flicking)
+ * settles it open. The scrim takes taps to close.
  *
  * The gesture is only intercepted once it is clearly horizontal and longer than the touch
  * slop, so vertical list scrolling and taps on rows keep working.
  */
 public final class EdgeDrawer extends FrameLayout {
 
-    private static final int EDGE_DP = 24;
     private static final int SETTLE_MS = 180;
 
     private final int panelWidth;
-    private final int edgeWidth;
+    /** Half the screen: a rightward drag may start anywhere on the left side. */
+    private final int triggerWidth;
     private final int touchSlop;
 
     private View scrim;
@@ -39,7 +39,7 @@ public final class EdgeDrawer extends FrameLayout {
     public EdgeDrawer(Context context, int panelWidthPx) {
         super(context);
         this.panelWidth = panelWidthPx;
-        this.edgeWidth = Math.round(context.getResources().getDisplayMetrics().density * EDGE_DP);
+        this.triggerWidth = context.getResources().getDisplayMetrics().widthPixels / 2;
         this.touchSlop = ViewConfiguration.get(context).getScaledTouchSlop();
         setClipChildren(true);
     }
@@ -131,7 +131,7 @@ public final class EdgeDrawer extends FrameLayout {
         }
         switch (event.getActionMasked()) {
             case MotionEvent.ACTION_DOWN:
-                // Only a gesture that starts at the very edge can become a drawer pull.
+                // A pull may start anywhere in the left half; anywhere else is left alone.
                 downX = event.getX();
                 downY = event.getY();
                 dragging = false;
@@ -140,7 +140,7 @@ public final class EdgeDrawer extends FrameLayout {
             case MotionEvent.ACTION_MOVE: {
                 float dx = event.getX() - downX;
                 float dy = Math.abs(event.getY() - downY);
-                if (downX <= edgeWidth && dx > touchSlop && dx > dy * 1.5f) {
+                if (downX <= triggerWidth && dx > touchSlop && dx > dy * 1.5f) {
                     dragging = true;
                     showPanelForDrag();
                     return true;
