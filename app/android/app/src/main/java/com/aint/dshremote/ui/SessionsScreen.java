@@ -36,9 +36,8 @@ public final class SessionsScreen {
     private SessionAdapter sessionAdapter;
     private Button refreshButton;
     private TextView sessionStatus;
-    private View drawerScrim;
+    private EdgeDrawer drawer;
     private View drawerPanel;
-    private boolean drawerOpen;
     private static final int DRAWER_WIDTH_DP = 300;
     private long lastSessionRefresh;
     private long refreshStartedAt;
@@ -53,51 +52,33 @@ public final class SessionsScreen {
     public void show() {
         visible = true;
         Activity activity = host.activity();
-        // The screen is wrapped so the settings drawer can slide over the list and the
-        // bottom bar, without needing AndroidX DrawerLayout.
-        android.widget.FrameLayout root = new android.widget.FrameLayout(activity);
-        root.setBackgroundColor(0xFFFFFFFF);
-        View content = activity.getLayoutInflater().inflate(R.layout.activity_sessions, root, false);
-        root.addView(content, new android.widget.FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        // Edge drawer instead of a header button: pull right from the left edge to open.
+        drawer = new EdgeDrawer(activity, host.dp(DRAWER_WIDTH_DP));
+        drawer.setBackgroundColor(0xFFFFFFFF);
+        View content = activity.getLayoutInflater().inflate(R.layout.activity_sessions, drawer, false);
+        drawer.setContent(content);
 
         refreshButton = content.findViewById(R.id.sessions_refresh);
         sessionStatus = content.findViewById(R.id.sessions_status);
         ListView list = content.findViewById(R.id.sessions_list);
         Button unpair = content.findViewById(R.id.sessions_unpair);
-        Button menu = content.findViewById(R.id.sessions_menu);
 
         sessionAdapter = new SessionAdapter();
         list.setAdapter(sessionAdapter);
         refreshButton.setOnClickListener(v -> loadSessions(true));
-        menu.setOnClickListener(v -> openDrawer());
         unpair.setOnClickListener(v -> confirmUnpair());
 
-        buildDrawer(root);
+        buildDrawer();
 
-        host.showView(root);
+        host.showView(drawer);
         loadSessions();
     }
 
     // ---------- 设置抽屉 ----------
 
-    private void buildDrawer(android.widget.FrameLayout root) {
+    private void buildDrawer() {
         Activity activity = host.activity();
-
-        drawerScrim = new View(activity);
-        drawerScrim.setBackgroundColor(0x66000000);
-        drawerScrim.setAlpha(0f);
-        drawerScrim.setVisibility(View.GONE);
-        drawerScrim.setOnClickListener(v -> closeDrawer());
-        root.addView(drawerScrim, new android.widget.FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-
-        drawerPanel = activity.getLayoutInflater().inflate(R.layout.view_settings_panel, root, false);
-        android.widget.FrameLayout.LayoutParams params = new android.widget.FrameLayout.LayoutParams(
-                host.dp(DRAWER_WIDTH_DP), ViewGroup.LayoutParams.MATCH_PARENT);
-        params.gravity = android.view.Gravity.START;
-        drawerPanel.setLayoutParams(params);
-        drawerPanel.setTranslationX(-host.dp(DRAWER_WIDTH_DP));
+        drawerPanel = activity.getLayoutInflater().inflate(R.layout.view_settings_panel, drawer, false);
 
         Switch archived = drawerPanel.findViewById(R.id.settings_archived_switch);
         archived.setChecked(host.prefs().showArchived());
@@ -105,36 +86,16 @@ public final class SessionsScreen {
             host.prefs().setShowArchived(checked);
             loadSessions(true);
         });
-        drawerPanel.findViewById(R.id.settings_close).setOnClickListener(v -> closeDrawer());
-        root.addView(drawerPanel);
-    }
-
-    private void openDrawer() {
-        if (drawerPanel == null || drawerOpen) {
-            return;
-        }
-        drawerOpen = true;
-        drawerScrim.setVisibility(View.VISIBLE);
-        drawerScrim.animate().alpha(1f).setDuration(180).start();
-        drawerPanel.animate().translationX(0f).setDuration(180).start();
-    }
-
-    private void closeDrawer() {
-        if (drawerPanel == null || !drawerOpen) {
-            return;
-        }
-        drawerOpen = false;
-        drawerScrim.animate().alpha(0f).setDuration(160)
-                .withEndAction(() -> drawerScrim.setVisibility(View.GONE)).start();
-        drawerPanel.animate().translationX(-host.dp(DRAWER_WIDTH_DP)).setDuration(160).start();
+        drawerPanel.findViewById(R.id.settings_close).setOnClickListener(v -> drawer.close());
+        drawer.setPanel(drawerPanel);
     }
 
     /** Back button: the drawer swallows it while open, exactly like a real side sheet. */
     public boolean closeDrawerIfOpen() {
-        if (!drawerOpen) {
+        if (drawer == null || !drawer.isOpen()) {
             return false;
         }
-        closeDrawer();
+        drawer.close();
         return true;
     }
 
