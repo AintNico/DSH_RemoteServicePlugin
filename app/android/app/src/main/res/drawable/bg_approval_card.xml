@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<shape xmlns:android="http://schemas.android.com/apk/res/android"
-    android:shape="rectangle">
-    <solid android:color="@color/approval_card" />
-    <corners android:radius="14dp" />
-</shape>
+<!-- Approval card surface: continuous curvature, matching the other cards. -->
+<com.aint.dshremote.ui.widget.SquircleDrawable xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    app:squircleFill="@color/approval_card"
+    app:squircleRadius="14dp"
+    app:squircleSmoothing="0.6" />

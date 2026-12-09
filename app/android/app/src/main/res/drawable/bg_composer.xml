@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<shape xmlns:android="http://schemas.android.com/apk/res/android"
-    android:shape="rectangle">
-    <solid android:color="@color/panel" />
-    <corners android:radius="14dp" />
-</shape>
+<!-- Message composer: continuous curvature, matching the buttons beside it. -->
+<com.aint.dshremote.ui.widget.SquircleDrawable xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    app:squircleFill="@color/panel"
+    app:squircleRadius="14dp"
+    app:squircleSmoothing="0.6" />
