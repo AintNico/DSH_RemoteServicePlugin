@@ -546,7 +546,7 @@ public final class SessionsScreen {
             view.setAlpha(item.empty && !item.pinned ? 0.55f : 1f);
             title.setTextColor(item.pinned
                     ? UiKit.color(host.activity(), R.color.accent)
-                    : UiKit.color(host.activity(), R.color.muted));
+                    : UiKit.color(host.activity(), R.color.text));
 
             view.setOnClickListener(v -> {
                 if (item.workspaceId != null) {
