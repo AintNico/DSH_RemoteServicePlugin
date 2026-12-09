@@ -47,6 +47,16 @@
 
         </LinearLayout>
 
+        <!-- A consistent trailing affordance: every row opens something. -->
+        <TextView
+            android:id="@+id/session_chevron"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="8dp"
+            android:text="›"
+            android:textColor="@color/muted"
+            android:textSize="18sp" />
+
     </LinearLayout>
 
     <View

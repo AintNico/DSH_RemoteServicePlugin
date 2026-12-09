@@ -49,6 +49,27 @@ public final class Prefs {
         prefs.edit().putBoolean("showArchived", show).apply();
     }
 
+    /** Workspaces the user pinned on this phone, independent of the computer's own order. */
+    public boolean isWorkspacePinned(String workspaceId) {
+        return pinnedWorkspaces().contains(workspaceId);
+    }
+
+    public void setWorkspacePinned(String workspaceId, boolean pinned) {
+        java.util.Set<String> current = pinnedWorkspaces();
+        if (pinned) {
+            current.add(workspaceId);
+        } else {
+            current.remove(workspaceId);
+        }
+        prefs.edit().putStringSet("pinnedWorkspaces", current).apply();
+    }
+
+    private java.util.Set<String> pinnedWorkspaces() {
+        java.util.Set<String> stored = prefs.getStringSet("pinnedWorkspaces", null);
+        // The returned set must not be mutated, so always hand out a copy.
+        return stored == null ? new java.util.LinkedHashSet<>() : new java.util.LinkedHashSet<>(stored);
+    }
+
     public void save(String server, String token) {
         prefs.edit().putString("server", server).putString("token", token).apply();
     }

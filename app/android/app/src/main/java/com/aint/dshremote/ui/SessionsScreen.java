@@ -40,6 +40,8 @@ public final class SessionsScreen {
     private EdgeDrawer drawer;
     private View drawerPanel;
     private static final int DRAWER_WIDTH_DP = 300;
+    /** Last workspace payload, so pinning can re-sort without a network round trip. */
+    private JSONObject lastPayload;
     private long lastSessionRefresh;
     private long refreshStartedAt;
     private int sessionCount;
@@ -132,6 +134,8 @@ public final class SessionsScreen {
         host.io().execute(() -> {
             try {
                 JSONObject payload = host.api().workspaces(host.prefs().showArchived());
+                // Kept so pinning a workspace can re-sort without another round trip.
+                lastPayload = payload;
                 List<ListRow> rows = buildSessionRows(payload);
                 int sections = 0;
                 for (ListRow row : rows) {
@@ -175,8 +179,46 @@ public final class SessionsScreen {
     }
 
     /** Unpairing drops the token, so it asks first instead of taking one stray tap. */
-    private void confirmUnpair() {
-        Activity activity = host.activity();
+    /**
+     * Ask before changing the order: a long press must never silently rearrange the list.
+     * Pinning is per-phone state, so it does not touch the computer's workspace order.
+     */
+    private void togglePin(String workspaceId, String title, boolean pinned) {
+        String action = pinned ? "取消置顶" : "置顶此工作区";
+        new AlertDialog.Builder(host.activity())
+                .setTitle(title)
+                .setItems(new String[]{action}, (dialog, which) -> {
+                    host.prefs().setWorkspacePinned(workspaceId, !pinned);
+                    rebuildRows();
+                })
+                .setNegativeButton("取消", null)
+                .show();
+    }
+
+    /** Re-sorts the cached payload; no network call, so the pin takes effect immediately. */
+    private void rebuildRows() {
+        if (lastPayload == null) {
+            loadSessions(true);
+            return;
+        }
+        List<ListRow> rows = buildSessionRows(lastPayload);
+        int sections = 0;
+        for (ListRow row : rows) {
+            if (row.section) {
+                sections++;
+            }
+        }
+        int count = rows.size() - sections;
+        sessionRows.clear();
+        sessionRows.addAll(rows);
+        sessionCount = count;
+        if (sessionAdapter != null) {
+            sessionAdapter.notifyDataSetChanged();
+        }
+        sessionStatus.setText(describeList(count, sections));
+    }
+
+    private void confirmUnpair() {        Activity activity = host.activity();
         new AlertDialog.Builder(activity)
                 .setTitle("解除配对？")
                 .setMessage("解除后这台手机会删除本地令牌，必须重新输入配对码才能连回来。\n\n"
@@ -298,7 +340,7 @@ public final class SessionsScreen {
     private List<ListRow> buildSessionRows(JSONObject payload) {
         List<ListRow> rows = new ArrayList<>();
 
-        // Collect groups first so they can be ordered by activity.
+        // Collect groups first so they can be ordered: pinned, then active, then empty.
         List<Group> ordered = new ArrayList<>();
         JSONArray groups = payload.optJSONArray("workspaces");
         int groupCount = groups == null ? 0 : groups.length();
@@ -309,6 +351,7 @@ public final class SessionsScreen {
             }
             JSONArray items = group.optJSONArray("sessions");
             Group entry = new Group();
+            entry.id = group.optString("id", "");
             entry.title = group.optString("title", "工作区");
             entry.detail = (items == null ? 0 : items.length()) + " 个会话 · "
                     + UiKit.shortenPath(group.optString("path", ""));
@@ -327,6 +370,7 @@ public final class SessionsScreen {
         JSONArray ungrouped = payload.optJSONArray("ungrouped");
         if (ungrouped != null && ungrouped.length() > 0) {
             Group loose = new Group();
+            loose.id = UNGROUPED_ID;
             loose.title = "未分组";
             loose.detail = ungrouped.length() + " 个会话";
             for (int j = 0; j < ungrouped.length(); j++) {
@@ -341,17 +385,32 @@ public final class SessionsScreen {
             ordered.add(loose);
         }
 
-        // Stable sort: running groups first, everything else keeps its registry order.
+        // Bucket 0 = pinned, 1 = active, 2 = idle, 3 = empty. The sort is stable, so groups
+        // keep their registry order inside each bucket.
         List<Group> sorted = new ArrayList<>(ordered);
-        sorted.sort((a, b) -> Boolean.compare(b.running, a.running));
+        sorted.sort((a, b) -> Integer.compare(bucketOf(a), bucketOf(b)));
 
         for (Group entry : sorted) {
-            rows.add(ListRow.section(entry.title, entry.detail));
+            boolean pinned = !entry.id.isEmpty() && host.prefs().isWorkspacePinned(entry.id);
+            rows.add(ListRow.section(entry.id, entry.title, entry.detail,
+                    pinned, entry.running, entry.sessions.isEmpty()));
             for (JSONObject session : entry.sessions) {
                 rows.add(ListRow.session(session));
             }
         }
         return rows;
+    }
+
+    private static final String UNGROUPED_ID = "__ungrouped__";
+
+    private int bucketOf(Group group) {
+        if (!group.id.isEmpty() && host.prefs().isWorkspacePinned(group.id)) {
+            return 0;
+        }
+        if (group.sessions.isEmpty()) {
+            return 3;
+        }
+        return group.running ? 1 : 2;
     }
 
     /** Short label for a session id, using the cached workspace listing. */
@@ -377,6 +436,7 @@ public final class SessionsScreen {
 
     /** One workspace (or the ungrouped bucket) while the list is being assembled. */
     private static final class Group {
+        String id;
         String title;
         String detail;
         boolean running;
@@ -386,23 +446,33 @@ public final class SessionsScreen {
     /** One entry in the session list: either a workspace header or a session. */
     private static final class ListRow {
         final boolean section;
+        final String workspaceId;
         final String title;
         final String subtitle;
+        final boolean pinned;
+        final boolean running;
+        final boolean empty;
         final JSONObject session;
 
-        private ListRow(boolean section, String title, String subtitle, JSONObject session) {
+        private ListRow(boolean section, String workspaceId, String title, String subtitle,
+                        boolean pinned, boolean running, boolean empty, JSONObject session) {
             this.section = section;
+            this.workspaceId = workspaceId;
             this.title = title;
             this.subtitle = subtitle;
+            this.pinned = pinned;
+            this.running = running;
+            this.empty = empty;
             this.session = session;
         }
 
-        static ListRow section(String title, String subtitle) {
-            return new ListRow(true, title, subtitle, null);
+        static ListRow section(String workspaceId, String title, String subtitle,
+                               boolean pinned, boolean running, boolean empty) {
+            return new ListRow(true, workspaceId, title, subtitle, pinned, running, empty, null);
         }
 
         static ListRow session(JSONObject session) {
-            return new ListRow(false, null, null, session);
+            return new ListRow(false, null, null, null, false, false, false, session);
         }
     }
 
@@ -437,7 +507,8 @@ public final class SessionsScreen {
 
         @Override
         public boolean isEnabled(int position) {
-            return !sessionRows.get(position).section;
+            // Section rows stay enabled so they can receive a long press (pin/unpin).
+            return true;
         }
 
         @Override
@@ -455,9 +526,52 @@ public final class SessionsScreen {
                     : host.activity().getLayoutInflater().inflate(R.layout.item_session_section, parent, false);
             TextView title = view.findViewById(R.id.session_section_title);
             TextView detail = view.findViewById(R.id.session_section_detail);
+            TextView count = view.findViewById(R.id.session_section_count);
+            TextView pinTag = view.findViewById(R.id.session_section_pin);
+            View dot = view.findViewById(R.id.session_section_dot);
+
             title.setText(item.title);
             detail.setText(item.subtitle);
+            count.setText(String.valueOf(sessionCountOf(item)));
+            pinTag.setVisibility(item.pinned ? View.VISIBLE : View.GONE);
+
+            GradientDrawable dotShape = new GradientDrawable();
+            dotShape.setShape(GradientDrawable.OVAL);
+            dotShape.setColor(item.pinned
+                    ? UiKit.color(host.activity(), R.color.accent)
+                    : item.running ? UiKit.GREEN : DOT_IDLE);
+            dot.setBackground(dotShape);
+
+            // Empty workspaces stay visible but recede: they are parked at the bottom.
+            view.setAlpha(item.empty && !item.pinned ? 0.55f : 1f);
+            title.setTextColor(item.pinned
+                    ? UiKit.color(host.activity(), R.color.accent)
+                    : UiKit.color(host.activity(), R.color.muted));
+
+            view.setOnClickListener(v -> {
+                if (item.workspaceId != null) {
+                    togglePin(item.workspaceId, item.title, item.pinned);
+                }
+            });
+            view.setOnLongClickListener(v -> {
+                if (item.workspaceId != null) {
+                    togglePin(item.workspaceId, item.title, item.pinned);
+                }
+                return true;
+            });
             return view;
+        }
+
+        private int sessionCountOf(ListRow item) {
+            int index = sessionRows.indexOf(item);
+            int count = 0;
+            for (int i = index + 1; i < sessionRows.size(); i++) {
+                if (sessionRows.get(i).section) {
+                    break;
+                }
+                count++;
+            }
+            return count;
         }
 
         private View sessionView(JSONObject session, View convertView, ViewGroup parent) {
