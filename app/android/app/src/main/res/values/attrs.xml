@@ -5,5 +5,14 @@
         <attr name="squircleFill" format="color" />
         <attr name="squircleRadius" format="dimension" />
         <attr name="squircleSmoothing" format="float" />
+        <!-- Radius as a fraction of the height (design rule: r = h × 0.25). Wins over
+             squircleRadius when above zero. -->
+        <attr name="squircleRatio" format="float" />
+        <attr name="squircleCorners">
+            <enum name="all" value="0" />
+            <enum name="left" value="1" />
+            <enum name="right" value="2" />
+            <enum name="none" value="3" />
+        </attr>
     </declare-styleable>
 </resources>

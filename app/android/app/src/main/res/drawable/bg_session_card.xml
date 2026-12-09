@@ -1,24 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Session row card: flush to the right edge, rounded on the left only (sticky-note look). -->
+<!-- Session row card: continuous-curvature corners, flush right like a note tab. -->
 <ripple xmlns:android="http://schemas.android.com/apk/res/android"
     android:color="#1F000000">
-    <item>
-        <shape android:shape="rectangle">
-            <solid android:color="@color/white" />
-            <corners
-                android:bottomLeftRadius="12dp"
-                android:bottomRightRadius="0dp"
-                android:topLeftRadius="12dp"
-                android:topRightRadius="0dp" />
-        </shape>
-    </item>
+    <item android:drawable="@drawable/squircle_card_fill" />
     <item android:id="@android:id/mask">
         <shape android:shape="rectangle">
             <solid android:color="@color/white" />
             <corners
-                android:bottomLeftRadius="12dp"
+                android:bottomLeftRadius="16dp"
                 android:bottomRightRadius="0dp"
-                android:topLeftRadius="12dp"
+                android:topLeftRadius="16dp"
                 android:topRightRadius="0dp" />
         </shape>
     </item>

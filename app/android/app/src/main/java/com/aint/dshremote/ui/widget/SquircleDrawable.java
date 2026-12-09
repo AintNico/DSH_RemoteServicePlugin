@@ -27,14 +27,8 @@ import java.io.IOException;
  * a View, which gets a Context), and its XML attributes arrive through {@link #inflate}. Getting
  * this wrong crashes at inflation time with NoSuchMethodException.
  *
- * Declared in XML so a ripple can wrap it, which keeps the existing `bg_button_*` names (and
- * therefore the `Widget.Btn` style) unchanged:
- *
- * <pre>
- *   &lt;ripple color="#33FFFFFF"&gt;
- *       &lt;item android:drawable="@drawable/squircle_button_accent" /&gt;
- *   &lt;/ripple&gt;
- * </pre>
+ * The corner radius follows the design rule “radius scales with height” (r = h × 0.25), so a
+ * single drawable serves every control size instead of a hand-tuned number per component.
  */
 public class SquircleDrawable extends Drawable {
 
@@ -43,7 +37,9 @@ public class SquircleDrawable extends Drawable {
     private final RectF rect = new RectF();
 
     private float radius;
+    private float ratio;
     private float smoothing = 0.6f;
+    private int corners = SquirclePath.ALL;
 
     public SquircleDrawable() {
         paint.setStyle(Paint.Style.FILL);
@@ -59,7 +55,23 @@ public class SquircleDrawable extends Drawable {
         try {
             int fill = values.getColor(R.styleable.SquircleDrawable_squircleFill, Color.TRANSPARENT);
             radius = values.getDimension(R.styleable.SquircleDrawable_squircleRadius, 0f);
+            ratio = values.getFloat(R.styleable.SquircleDrawable_squircleRatio, 0f);
             smoothing = values.getFloat(R.styleable.SquircleDrawable_squircleSmoothing, 0.6f);
+            int which = values.getInt(R.styleable.SquircleDrawable_squircleCorners, 0);
+            switch (which) {
+                case 1:
+                    corners = SquirclePath.LEFT;
+                    break;
+                case 2:
+                    corners = SquirclePath.RIGHT;
+                    break;
+                case 3:
+                    corners = 0;
+                    break;
+                default:
+                    corners = SquirclePath.ALL;
+                    break;
+            }
             paint.setColor(fill);
         } finally {
             values.recycle();
@@ -87,7 +99,8 @@ public class SquircleDrawable extends Drawable {
             return;
         }
         rect.set(getBounds());
-        SquirclePath.build(path, rect, radius, smoothing);
+        float r = ratio > 0f ? rect.height() * ratio : radius;
+        SquirclePath.build(path, rect, r, smoothing, corners);
         invalidateSelf();
     }
 
