@@ -1,7 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<!-- Base capsule shape: radius follows the height rule r = h × 0.25. -->
-<com.aint.dshremote.ui.widget.SquircleDrawable xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:app="http://schemas.android.com/apk/res-auto"
-    app:squircleFill="@color/accent"
-    app:squircleRatio="0.25"
-    app:squircleSmoothing="0.6" />
