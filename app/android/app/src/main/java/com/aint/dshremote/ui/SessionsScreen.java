@@ -40,6 +40,7 @@ public final class SessionsScreen {
     private TextView sessionStatus;
     private EdgeDrawer drawer;
     private View drawerPanel;
+    private ListView sessionList;
     private static final int DRAWER_WIDTH_DP = 300;
     /** Last workspace payload, so pinning can re-sort without a network round trip. */
     private JSONObject lastPayload;
@@ -65,6 +66,7 @@ public final class SessionsScreen {
         refreshButton = content.findViewById(R.id.sessions_refresh);
         sessionStatus = content.findViewById(R.id.sessions_status);
         ListView list = content.findViewById(R.id.sessions_list);
+        sessionList = list;
         Button unpair = content.findViewById(R.id.sessions_unpair);
 
         sessionAdapter = new SessionAdapter();
@@ -238,6 +240,11 @@ public final class SessionsScreen {
             sessionAdapter.notifyDataSetChanged();
         }
         sessionStatus.setText(describeList(count, sections));
+        // The pinned group moved to the top; scroll there so the change is visible instead
+        // of the list silently reshuffling under the user's finger.
+        if (sessionList != null) {
+            sessionList.smoothScrollToPosition(0);
+        }
     }
 
     private void confirmUnpair() {        Activity activity = host.activity();

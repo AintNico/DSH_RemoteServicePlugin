@@ -5,6 +5,7 @@
     <color name="text">#FF1B1F27</color>
     <color name="muted">#FF7A808C</color>
     <color name="panel">#FFF2F4F7</color>
+    <color name="band">#FFE7EBF1</color>
     <color name="danger">#FFD93025</color>
     <color name="line">#FFE8EAED</color>
     <color name="white">#FFFFFFFF</color>

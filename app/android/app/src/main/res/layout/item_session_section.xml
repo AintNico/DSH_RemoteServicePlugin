@@ -3,7 +3,7 @@
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:background="@color/panel"
+    android:background="@drawable/bg_section_band"
     android:orientation="vertical"
     android:paddingStart="16dp"
     android:paddingTop="18dp"
