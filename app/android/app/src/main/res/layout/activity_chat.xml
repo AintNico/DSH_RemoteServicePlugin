@@ -54,7 +54,7 @@
 
         </LinearLayout>
 
-        <Button
+        <com.aint.dshremote.ui.widget.SquircleButton
             android:id="@+id/chat_files"
             style="@style/Widget.Btn"
             android:layout_width="60dp"
@@ -62,7 +62,7 @@
             android:layout_marginEnd="8dp"
             android:text="文件" />
 
-        <Button
+        <com.aint.dshremote.ui.widget.SquircleButton
             android:id="@+id/chat_stop"
             style="@style/Widget.Btn"
             android:layout_width="60dp"
@@ -150,7 +150,7 @@
             android:textColor="@color/text"
             android:textSize="13sp" />
 
-        <Button
+        <com.aint.dshremote.ui.widget.SquircleButton
             android:id="@+id/pending_clear"
             style="@style/Widget.Btn"
             android:layout_width="36dp"
@@ -171,7 +171,7 @@
         android:paddingEnd="10dp"
         android:paddingBottom="14dp">
 
-        <Button
+        <com.aint.dshremote.ui.widget.SquircleButton
             android:id="@+id/chat_attach"
             style="@style/Widget.Btn"
             android:layout_width="46dp"
@@ -197,7 +197,7 @@
             android:textColorHint="@color/muted"
             android:textSize="15sp" />
 
-        <Button
+        <com.aint.dshremote.ui.widget.SquircleButton
             android:id="@+id/chat_send"
             style="@style/Widget.Btn.Accent"
             android:layout_width="72dp"

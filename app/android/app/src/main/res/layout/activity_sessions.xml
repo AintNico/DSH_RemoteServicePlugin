@@ -22,7 +22,7 @@
             android:layout_weight="1"
             android:text="会话" />
 
-        <Button
+        <com.aint.dshremote.ui.widget.SquircleButton
             android:id="@+id/sessions_refresh"
             style="@style/Widget.Btn"
             android:layout_width="72dp"
@@ -61,7 +61,7 @@
         android:paddingEnd="16dp"
         android:paddingBottom="16dp">
 
-        <Button
+        <com.aint.dshremote.ui.widget.SquircleButton
             android:id="@+id/sessions_unpair"
             style="@style/Widget.Btn"
             android:layout_width="104dp"

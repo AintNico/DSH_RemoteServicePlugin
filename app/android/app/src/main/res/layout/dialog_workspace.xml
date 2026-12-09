@@ -43,7 +43,7 @@
         android:orientation="horizontal"
         android:visibility="gone">
 
-        <Button
+        <com.aint.dshremote.ui.widget.SquircleButton
             android:id="@+id/workspace_share_all"
             style="@style/Widget.Btn.Accent"
             android:layout_width="0dp"
@@ -52,7 +52,7 @@
             android:layout_weight="1"
             android:text="分享所选" />
 
-        <Button
+        <com.aint.dshremote.ui.widget.SquircleButton
             android:id="@+id/workspace_save_all"
             style="@style/Widget.Btn"
             android:layout_width="0dp"
@@ -61,7 +61,7 @@
             android:layout_weight="1"
             android:text="保存所选" />
 
-        <Button
+        <com.aint.dshremote.ui.widget.SquircleButton
             android:id="@+id/workspace_cancel_select"
             style="@style/Widget.Btn"
             android:layout_width="0dp"
@@ -76,7 +76,7 @@
         android:layout_height="wrap_content"
         android:orientation="horizontal">
 
-        <Button
+        <com.aint.dshremote.ui.widget.SquircleButton
             android:id="@+id/workspace_up"
             style="@style/Widget.Btn"
             android:layout_width="0dp"
@@ -85,7 +85,7 @@
             android:layout_weight="1"
             android:text="上一级" />
 
-        <Button
+        <com.aint.dshremote.ui.widget.SquircleButton
             android:id="@+id/workspace_close"
             style="@style/Widget.Btn"
             android:layout_width="0dp"

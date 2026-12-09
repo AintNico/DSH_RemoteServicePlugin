@@ -15,4 +15,12 @@
             <enum name="none" value="3" />
         </attr>
     </declare-styleable>
+
+    <!-- Face of SquircleButton: drawn from the view's own bounds, never a drawable. -->
+    <declare-styleable name="SquircleButton">
+        <attr name="sbFill" format="color" />
+        <attr name="sbFillPressed" format="color" />
+        <attr name="sbRatio" format="float" />
+        <attr name="sbSmoothing" format="float" />
+    </declare-styleable>
 </resources>

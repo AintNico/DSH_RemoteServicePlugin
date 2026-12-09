@@ -45,7 +45,7 @@
         android:textSize="13sp"
         android:visibility="gone" />
 
-    <Button
+    <com.aint.dshremote.ui.widget.SquircleButton
         android:id="@+id/question_submit"
         style="@style/Widget.Btn.Accent"
         android:layout_width="match_parent"

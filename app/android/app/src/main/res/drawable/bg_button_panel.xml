@@ -1,6 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Base button face: continuous-curvature corners, ripple kept from the old shape. -->
-<ripple xmlns:android="http://schemas.android.com/apk/res/android"
-    android:color="#1F000000">
+<!-- Base button face: continuous-curvature corners with a pressed state.
+     A StateListDrawable is used instead of a <ripple> because a ripple wrapper drew the
+     custom drawable at its intrinsic size instead of the view bounds. -->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:state_pressed="true" android:drawable="@drawable/squircle_button_panel_pressed" />
     <item android:drawable="@drawable/squircle_button_panel" />
-</ripple>
+</selector>

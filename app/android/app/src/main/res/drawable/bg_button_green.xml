@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Base button face: continuous-curvature corners, ripple kept from the old shape. -->
-<ripple xmlns:android="http://schemas.android.com/apk/res/android"
-    android:color="#33FFFFFF">
+<!-- Base button face: continuous-curvature corners with a pressed state. -->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:state_pressed="true" android:drawable="@drawable/squircle_button_green_pressed" />
     <item android:drawable="@drawable/squircle_button_green" />
-</ripple>
+</selector>

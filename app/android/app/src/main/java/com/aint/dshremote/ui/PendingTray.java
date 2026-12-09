@@ -9,6 +9,7 @@ import android.widget.ScrollView;
 import android.widget.TextView;
 
 import com.aint.dshremote.R;
+import com.aint.dshremote.ui.widget.SquircleButton;
 
 import org.json.JSONArray;
 import org.json.JSONException;
@@ -141,7 +142,7 @@ public final class PendingTray {
         // One map per question keeps the selection state without extra view lookups.
         Map<String, LinkedHashSet<String>> selected = new HashMap<>();
         Map<String, EditText> customFields = new HashMap<>();
-        Map<String, java.util.List<Button>> buttonsByQuestion = new HashMap<>();
+        Map<String, java.util.List<SquircleButton>> buttonsByQuestion = new HashMap<>();
         boolean singleQuickAnswer = items.length() == 1;
 
         for (int i = 0; i < items.length(); i++) {
@@ -182,7 +183,7 @@ public final class PendingTray {
                     continue;
                 }
 
-                Button button = new Button(host.activity(), null, 0, R.style.Widget_Btn);
+                SquircleButton button = new SquircleButton(host.activity(), null, 0, R.style.Widget_Btn);
                 button.setText(optionLabel);
                 button.setAllCaps(false);
                 button.setTextSize(13);
@@ -198,9 +199,9 @@ public final class PendingTray {
                     }
                     if (!multi) {
                         // Single choice: clear the other options of THIS question only.
-                        java.util.List<Button> siblings = buttonsByQuestion.get(qid);
+                        java.util.List<SquircleButton> siblings = buttonsByQuestion.get(qid);
                         if (siblings != null) {
-                            for (Button sibling : siblings) {
+                            for (SquircleButton sibling : siblings) {
                                 if (sibling != button) {
                                     Object tag = sibling.getTag();
                                     if (tag != null) {
@@ -334,14 +335,14 @@ public final class PendingTray {
      * Selected options are filled and ticked; unselected ones stay plain. Colour alone was
      * too subtle to tell whether a tap registered.
      */
-    private void renderOption(Button button, String label, boolean picked) {
+    private void renderOption(SquircleButton button, String label, boolean picked) {
         button.setSelected(picked);
         button.setText(picked ? "✓ " + label : label);
         if (picked) {
-            button.setBackgroundResource(R.drawable.bg_button_accent);
+            button.setFillColor(UiKit.color(host.activity(), R.color.accent));
             button.setTextColor(UiKit.color(host.activity(), R.color.white));
         } else {
-            button.setBackgroundResource(R.drawable.bg_button_panel);
+            button.setFillColor(UiKit.color(host.activity(), R.color.panel));
             button.setTextColor(UiKit.color(host.activity(), R.color.text));
         }
     }
