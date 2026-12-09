@@ -10,11 +10,15 @@ import android.graphics.RectF;
  * point, which reads as a slightly “cut” edge on small buttons. A superellipse eases into the
  * edge, the same trick as a squircle / continuous-corner radius in design tools.
  *
- * The exponent is derived from `smoothing` (0 = plain arc, 1 = nearly square).
+ * Two details matter for the outline to look right:
+ * - corners are walked clockwise, alternating their sweep direction, otherwise a corner is
+ *   crossed diagonally and leaves a notch;
+ * - points are sampled by angle, because the superellipse parameter is very uneven near the
+ *   tangent points and would produce a visible chamfer there.
  */
 public final class SquirclePath {
 
-    private static final int STEPS = 18;
+    private static final int STEPS = 20;
 
     private SquirclePath() {
     }
@@ -29,54 +33,46 @@ public final class SquirclePath {
             return;
         }
 
-        // 2 = circle, larger = closer to a square. Clamp so the corner never overshoots.
+        // 2 = circle, larger = closer to a square.
         float smooth = Math.max(0f, Math.min(1f, smoothing));
         float n = 2f + 8f * smooth;
-        float exp = 2f / n;
 
         path.moveTo(rect.left + r, rect.top);
-
-        // Top edge, then the top-right corner (right edge tangent at the end).
         path.lineTo(rect.right - r, rect.top);
-        appendCorner(path, rect.right - r, rect.top + r, r, exp, 0);
-        appendCorner(path, rect.right - r, rect.bottom - r, r, exp, 1);
-        appendCorner(path, rect.left + r, rect.bottom - r, r, exp, 2);
-        appendCorner(path, rect.left + r, rect.top + r, r, exp, 3);
+
+        // Top-right: up -> right.
+        appendCorner(path, rect.right - r, rect.top + r, r, n, 1f, -1f, true);
+        // Bottom-right: right -> down.
+        appendCorner(path, rect.right - r, rect.bottom - r, r, n, 1f, 1f, false);
+        // Bottom-left: down -> left.
+        appendCorner(path, rect.left + r, rect.bottom - r, r, n, -1f, 1f, true);
+        // Top-left: left -> up.
+        appendCorner(path, rect.left + r, rect.top + r, r, n, -1f, -1f, false);
 
         path.close();
     }
 
     /**
-     * Appends one quarter of the superellipse, walking clockwise from the current tangent
-     * point. Trailing endpoints are dropped because the next straight edge already starts
-     * exactly there.
+     * Walks one corner at a constant angular step.
+     *
+     * @param signX     which way the corner bulges horizontally
+     * @param signY     which way the corner bulges vertically (screen coordinates)
+     * @param descending true when the angle shrinks as the outline advances
      */
-    private static void appendCorner(Path path, float centerX, float centerY, float r,
-                                     float exp, int corner) {
-        for (int i = 1; i <= STEPS; i++) {
-            double t = (Math.PI / 2) * (i / (double) STEPS);
-            float du = (float) (r * Math.pow(Math.cos(t), exp));
-            float dv = (float) (r * Math.pow(Math.sin(t), exp));
-            float x;
-            float y;
-            switch (corner) {
-                case 0: // top-right: from (right, top) to (right-r, top-r) in screen space
-                    x = centerX + du;
-                    y = centerY - dv;
-                    break;
-                case 1: // bottom-right
-                    x = centerX + dv;
-                    y = centerY + du;
-                    break;
-                case 2: // bottom-left
-                    x = centerX - du;
-                    y = centerY + dv;
-                    break;
-                default: // top-left
-                    x = centerX - dv;
-                    y = centerY - du;
-                    break;
-            }
+    private static void appendCorner(Path path, float centerX, float centerY, float r, float n,
+                                     float signX, float signY, boolean descending) {
+        for (int i = 0; i <= STEPS; i++) {
+            double progress = i / (double) STEPS;
+            double angle = Math.PI / 2 * (descending ? 1 - progress : progress);
+            double cos = Math.cos(angle);
+            double sin = Math.sin(angle);
+
+            // Distance from the centre to the outline along this ray.
+            double norm = Math.pow(Math.pow(Math.abs(cos), n) + Math.pow(Math.abs(sin), n), 1.0 / n);
+            double rho = norm <= 0 ? 0 : r / norm;
+
+            float x = (float) (centerX + signX * rho * cos);
+            float y = (float) (centerY + signY * rho * sin);
             path.lineTo(x, y);
         }
     }

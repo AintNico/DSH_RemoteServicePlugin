@@ -73,8 +73,9 @@ public final class UiKit {
      * folder name is only a fallback for sessions that have no title yet.
      */
     public static String titleOf(JSONObject session) {
-        String title = session.optString("title", "");
-        if (!title.isEmpty()) {
+        // JSON null reads back as the string "null" through optString, so check explicitly.
+        String title = session.isNull("title") ? "" : session.optString("title", "");
+        if (!title.isEmpty() && !"null".equals(title)) {
             return title;
         }
         String cwd = session.optString("cwd", "");

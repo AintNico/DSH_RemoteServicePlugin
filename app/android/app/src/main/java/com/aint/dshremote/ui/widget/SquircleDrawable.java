@@ -1,6 +1,6 @@
 package com.aint.dshremote.ui.widget;
 
-import android.content.Context;
+import android.content.res.Resources;
 import android.content.res.TypedArray;
 import android.graphics.Canvas;
 import android.graphics.Color;
@@ -15,11 +15,20 @@ import android.util.AttributeSet;
 
 import com.aint.dshremote.R;
 
+import org.xmlpull.v1.XmlPullParser;
+import org.xmlpull.v1.XmlPullParserException;
+
+import java.io.IOException;
+
 /**
  * Drawable that paints a continuous-curvature rounded rectangle.
  *
- * Declared in XML as its own drawable so a ripple can wrap it, which keeps the existing
- * `bg_button_*` names (and therefore the `Widget.Btn` style) unchanged:
+ * A custom drawable is instantiated by reflection with a <b>no-argument constructor</b> (unlike
+ * a View, which gets a Context), and its XML attributes arrive through {@link #inflate}. Getting
+ * this wrong crashes at inflation time with NoSuchMethodException.
+ *
+ * Declared in XML so a ripple can wrap it, which keeps the existing `bg_button_*` names (and
+ * therefore the `Widget.Btn` style) unchanged:
  *
  * <pre>
  *   &lt;ripple color="#33FFFFFF"&gt;
@@ -34,20 +43,28 @@ public class SquircleDrawable extends Drawable {
     private final RectF rect = new RectF();
 
     private float radius;
-    private float smoothing;
-    private int fillColor = Color.TRANSPARENT;
+    private float smoothing = 0.6f;
 
-    public SquircleDrawable(Context context, AttributeSet attrs) {
-        TypedArray values = context.obtainStyledAttributes(attrs, R.styleable.SquircleDrawable);
+    public SquircleDrawable() {
+        paint.setStyle(Paint.Style.FILL);
+        paint.setColor(Color.TRANSPARENT);
+    }
+
+    @Override
+    public void inflate(Resources resources, XmlPullParser parser, AttributeSet attrs,
+                        Resources.Theme theme) throws XmlPullParserException, IOException {
+        super.inflate(resources, parser, attrs, theme);
+
+        TypedArray values = resources.obtainAttributes(attrs, R.styleable.SquircleDrawable);
         try {
-            fillColor = values.getColor(R.styleable.SquircleDrawable_squircleFill, Color.TRANSPARENT);
+            int fill = values.getColor(R.styleable.SquircleDrawable_squircleFill, Color.TRANSPARENT);
             radius = values.getDimension(R.styleable.SquircleDrawable_squircleRadius, 0f);
             smoothing = values.getFloat(R.styleable.SquircleDrawable_squircleSmoothing, 0.6f);
+            paint.setColor(fill);
         } finally {
             values.recycle();
         }
-        paint.setColor(fillColor);
-        paint.setStyle(Paint.Style.FILL);
+        rebuild();
     }
 
     @Override
@@ -61,8 +78,17 @@ public class SquircleDrawable extends Drawable {
     @Override
     protected void onBoundsChange(Rect bounds) {
         super.onBoundsChange(bounds);
-        rect.set(bounds);
+        rebuild();
+    }
+
+    private void rebuild() {
+        if (getBounds().isEmpty()) {
+            path.reset();
+            return;
+        }
+        rect.set(getBounds());
         SquirclePath.build(path, rect, radius, smoothing);
+        invalidateSelf();
     }
 
     @Override
