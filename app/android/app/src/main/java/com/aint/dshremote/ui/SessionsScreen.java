@@ -10,7 +10,6 @@ import android.widget.BaseAdapter;
 import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.ListView;
-import android.widget.Switch;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -18,6 +17,8 @@ import com.aint.dshremote.Api;
 import com.aint.dshremote.Discovery;
 import com.aint.dshremote.R;
 import com.aint.dshremote.RemoteService;
+import com.aint.dshremote.ui.settings.SettingsCatalog;
+import com.aint.dshremote.ui.settings.SettingsPanel;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -38,8 +39,6 @@ public final class SessionsScreen {
     private TextView sessionStatus;
     private EdgeDrawer drawer;
     private View drawerPanel;
-    /** Guards the switch listener while its value is being set from the server. */
-    private boolean bindingTakeover;
     private static final int DRAWER_WIDTH_DP = 300;
     private long lastSessionRefresh;
     private long refreshStartedAt;
@@ -82,32 +81,11 @@ public final class SessionsScreen {
         Activity activity = host.activity();
         drawerPanel = activity.getLayoutInflater().inflate(R.layout.view_settings_panel, drawer, false);
 
-        Switch archived = drawerPanel.findViewById(R.id.settings_archived_switch);
-        archived.setChecked(host.prefs().showArchived());
-        archived.setOnCheckedChangeListener((button, checked) -> {
-            host.prefs().setShowArchived(checked);
-            loadSessions(true);
-        });
+        // The switches themselves live in the settings catalogue; this screen only supplies
+        // the container and the one thing a change here may need (a list reload).
+        SettingsPanel panel = new SettingsPanel(host, drawerPanel);
+        panel.bind(SettingsCatalog.forSessionList(host, () -> loadSessions(true)));
 
-        // The takeover switch lives on the plugin, not in local prefs: it decides whether the
-        // DSH window sees its own approval card, which is a property of the host machine.
-        Switch takeover = drawerPanel.findViewById(R.id.settings_takeover_switch);
-        takeover.setEnabled(false);
-        takeover.setOnCheckedChangeListener((button, checked) -> {
-            if (bindingTakeover) {
-                return;
-            }
-            button.setEnabled(false);
-            host.io().execute(() -> {
-                try {
-                    host.api().setApprovalTakeover(checked);
-                } catch (Exception exception) {
-                    host.main().post(() -> host.toast(host.friendly(exception)));
-                }
-                loadTakeover(takeover);
-            });
-        });
-        loadTakeover(takeover);
         drawerPanel.findViewById(R.id.settings_close).setOnClickListener(v -> drawer.close());
         drawer.setPanel(drawerPanel);
     }
@@ -119,28 +97,6 @@ public final class SessionsScreen {
         }
         drawer.close();
         return true;
-    }
-
-    /** Reads the plugin's current takeover setting; the switch stays disabled while loading. */
-    private void loadTakeover(Switch toggle) {
-        if (host.api() == null) {
-            return;
-        }
-        host.io().execute(() -> {
-            boolean enabled = true;
-            try {
-                enabled = host.api().settings().optBoolean("approvalTakeover", true);
-            } catch (Exception ignored) {
-                // Offline: leave the default and let the next open retry.
-            }
-            final boolean value = enabled;
-            host.main().post(() -> {
-                bindingTakeover = true;
-                toggle.setChecked(value);
-                bindingTakeover = false;
-                toggle.setEnabled(true);
-            });
-        });
     }
 
     /** The router is leaving this screen; late responses must not touch shared state anymore. */

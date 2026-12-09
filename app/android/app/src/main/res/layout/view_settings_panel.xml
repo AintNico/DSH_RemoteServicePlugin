@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Settings drawer content: anchored to the left edge, slides in over the session list. -->
+<!-- Settings drawer content: a header, a list rendered from the catalog, and the close button. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="300dp"
     android:layout_height="match_parent"
@@ -23,96 +23,27 @@
         android:layout_marginTop="4dp"
         android:text="仅影响这台手机，不改变电脑上的设置。" />
 
-    <LinearLayout
+    <ScrollView
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="20dp"
-        android:gravity="center_vertical"
-        android:orientation="horizontal">
+        android:layout_height="0dp"
+        android:layout_marginTop="8dp"
+        android:layout_weight="1"
+        android:scrollbars="vertical">
 
         <LinearLayout
-            android:layout_width="0dp"
+            android:id="@+id/settings_items"
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:orientation="vertical">
+            android:orientation="vertical" />
 
-            <TextView
-                android:id="@+id/settings_archived_label"
-                style="@style/Text.Body"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:text="显示已归档会话" />
-
-            <TextView
-                style="@style/Text.Hint"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="2dp"
-                android:text="关闭时，在 DSH 里归档的会话不会出现在列表中。" />
-
-        </LinearLayout>
-
-        <Switch
-            android:id="@+id/settings_archived_switch"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginStart="12dp" />
-
-    </LinearLayout>
-
-    <LinearLayout
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="16dp"
-        android:gravity="center_vertical"
-        android:orientation="horizontal">
-
-        <LinearLayout
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:orientation="vertical">
-
-            <TextView
-                style="@style/Text.Body"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:text="接管审批与提问" />
-
-            <TextView
-                style="@style/Text.Hint"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="2dp"
-                android:text="开启且 App 在前台时，审批和问题先推给手机；关闭后它们只在电脑上出现。" />
-
-        </LinearLayout>
-
-        <Switch
-            android:id="@+id/settings_takeover_switch"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginStart="12dp" />
-
-    </LinearLayout>
+    </ScrollView>
 
     <View
         android:layout_width="match_parent"
         android:layout_height="1dp"
-        android:layout_marginTop="20dp"
-        android:layout_marginBottom="16dp"
+        android:layout_marginTop="8dp"
+        android:layout_marginBottom="12dp"
         android:background="@color/line" />
-
-    <TextView
-        style="@style/Text.Hint"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:text="更多设置会陆续加在这里。" />
-
-    <View
-        android:layout_width="match_parent"
-        android:layout_height="0dp"
-        android:layout_weight="1" />
 
     <Button
         android:id="@+id/settings_close"
