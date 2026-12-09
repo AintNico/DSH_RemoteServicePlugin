@@ -1,10 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Header band for a normal workspace: no fill (the canvas shows through), ripple only. -->
+<!-- Workspace header press effect: same note-card shape as a session row, no fill. -->
 <ripple xmlns:android="http://schemas.android.com/apk/res/android"
     android:color="#1F000000">
     <item android:id="@android:id/mask">
         <shape android:shape="rectangle">
             <solid android:color="@color/white" />
+            <corners
+                android:bottomLeftRadius="12dp"
+                android:bottomRightRadius="0dp"
+                android:topLeftRadius="12dp"
+                android:topRightRadius="0dp" />
         </shape>
     </item>
 </ripple>

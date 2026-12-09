@@ -553,6 +553,7 @@ public final class SessionsScreen {
             View view = convertView != null
                     ? convertView
                     : host.activity().getLayoutInflater().inflate(R.layout.item_session_section, parent, false);
+            View block = view.findViewById(R.id.section_row);
             TextView title = view.findViewById(R.id.session_section_title);
             TextView detail = view.findViewById(R.id.session_section_detail);
             TextView count = view.findViewById(R.id.session_section_count);
@@ -571,9 +572,9 @@ public final class SessionsScreen {
                     : item.running ? UiKit.GREEN : DOT_IDLE);
             dot.setBackground(dotShape);
 
-            // Empty workspaces keep a shaded band (they are parked and recede); normal ones
-            // stay flush with the canvas. Both keep the ripple for the long press.
-            view.setBackgroundResource(item.empty
+            // Same note-card press effect as a session row. Empty workspaces keep a shaded
+            // card so "no sessions" still reads at a glance.
+            block.setBackgroundResource(item.empty
                     ? R.drawable.bg_section_band
                     : R.drawable.bg_section_ripple);
 
@@ -583,10 +584,11 @@ public final class SessionsScreen {
                     ? UiKit.color(host.activity(), R.color.accent)
                     : UiKit.color(host.activity(), R.color.text));
 
-            view.setOnClickListener(null);
-            view.setOnLongClickListener(v -> {
+            // A tap does nothing here, so it must not light up; only the long press acts.
+            block.setOnClickListener(null);
+            block.setOnLongClickListener(v -> {
                 if (item.workspaceId != null) {
-                    showPinMenu(view, item.workspaceId, item.title, item.pinned);
+                    showPinMenu(block, item.workspaceId, item.title, item.pinned);
                 }
                 return true;
             });
