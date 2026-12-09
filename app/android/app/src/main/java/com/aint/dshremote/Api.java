@@ -175,6 +175,35 @@ public final class Api {
      * shaped like {@code [{ id, selected: [...], custom }]}.
      */
     /**
+     * Raw bytes of one image attachment. Images in the log are references; this is the
+     * authenticated fetch that turns them into something an ImageView can draw.
+     */
+    public byte[] attachment(String sessionId, String attachmentId) throws IOException {
+        String path = "/api/attachments/" + enc(attachmentId) + "?session=" + enc(sessionId);
+        HttpURLConnection connection = open(path, "GET");
+        try {
+            int status = connection.getResponseCode();
+            if (status == 401) {
+                throw new ApiException(401, "{\"error\":\"unauthorized\"}");
+            }
+            if (status != 200) {
+                throw new IOException("attachment HTTP " + status);
+            }
+            try (InputStream in = connection.getInputStream()) {
+                java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+                byte[] buffer = new byte[16 * 1024];
+                int read;
+                while ((read = in.read(buffer)) > 0) {
+                    out.write(buffer, 0, read);
+                }
+                return out.toByteArray();
+            }
+        } finally {
+            connection.disconnect();
+        }
+    }
+
+    /**
      * Plugin-side runtime switches. `approvalTakeover` is the one the settings drawer flips.
      */
     public JSONObject settings() throws IOException {

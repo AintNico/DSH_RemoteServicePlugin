@@ -4,6 +4,8 @@ import android.app.Activity;
 import android.content.ClipData;
 import android.content.Intent;
 import android.database.Cursor;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
 import android.net.Uri;
 import android.provider.OpenableColumns;
 import android.view.View;
@@ -11,6 +13,7 @@ import android.view.ViewGroup;
 import android.widget.BaseAdapter;
 import android.widget.Button;
 import android.widget.EditText;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ListView;
 import android.widget.TextView;
@@ -48,6 +51,15 @@ public final class ChatScreen {
     /** Rendered markdown is expensive; cache it per message and let GC follow the message list. */
     private final Map<JSONObject, CharSequence> markdownCache =
             Collections.synchronizedMap(new WeakHashMap<>());
+    /** Decoded attachment bitmaps, keyed by attachment id (both sides are bounded). */
+    private final android.util.LruCache<String, Bitmap> imageCache =
+            new android.util.LruCache<String, Bitmap>(IMAGE_CACHE_KB) {
+                @Override
+                protected int sizeOf(String key, Bitmap value) {
+                    return Math.max(1, value.getByteCount() / 1024);
+                }
+            };
+    private static final int IMAGE_CACHE_KB = 16 * 1024;
     private final List<PendingFile> pendingFiles = new ArrayList<>();
 
     private ChatAdapter chatAdapter;
@@ -573,6 +585,7 @@ public final class ChatScreen {
             }
 
             TextView text = view.findViewById(R.id.message_text);
+            ImageView image = view.findViewById(R.id.message_image);
             JSONObject message = messages.get(position);
             String raw = message.optString("text");
             if (type == TYPE_TOOL) {
@@ -587,7 +600,86 @@ public final class ChatScreen {
                 }
                 text.setText(rendered);
             }
+            bindImages(image, message);
             return view;
         }
+    }
+
+    /**
+     * Images in the log are attachment references. The row stays hidden until the bytes are
+     * fetched, and a recycled row only accepts the picture it was last bound to.
+     */
+    private void bindImages(ImageView view, JSONObject message) {
+        JSONArray images = message.optJSONArray("images");
+        if (view == null || images == null || images.length() == 0) {
+            if (view != null) {
+                view.setTag(null);
+                view.setVisibility(View.GONE);
+                view.setImageDrawable(null);
+            }
+            return;
+        }
+
+        JSONObject first = images.optJSONObject(0);
+        String attachmentId = first == null ? "" : first.optString("attachmentId");
+        if (attachmentId.isEmpty()) {
+            view.setVisibility(View.GONE);
+            return;
+        }
+
+        view.setTag(attachmentId);
+        Bitmap cached = imageCache.get(attachmentId);
+        if (cached != null) {
+            view.setImageBitmap(cached);
+            view.setVisibility(View.VISIBLE);
+            return;
+        }
+
+        view.setVisibility(View.GONE);
+        view.setImageDrawable(null);
+        final String target = attachmentId;
+        final String session = sessionId;
+        host.io().execute(() -> {
+            Bitmap bitmap = null;
+            try {
+                bitmap = loadImage(session, target);
+            } catch (Exception ignored) {
+                // A missing attachment just leaves the placeholder text.
+            }
+            final Bitmap result = bitmap;
+            if (result == null) {
+                return;
+            }
+            imageCache.put(target, result);
+            host.main().post(() -> {
+                if (!target.equals(view.getTag())) {
+                    return;
+                }
+                view.setImageBitmap(result);
+                view.setVisibility(View.VISIBLE);
+            });
+        });
+    }
+
+    /** Downscales while decoding so a full-screen screenshot cannot exhaust the heap. */
+    private Bitmap loadImage(String session, String attachmentId) throws Exception {
+        byte[] bytes = host.api().attachment(session, attachmentId);
+        if (bytes == null || bytes.length == 0) {
+            return null;
+        }
+        BitmapFactory.Options bounds = new BitmapFactory.Options();
+        bounds.inJustDecodeBounds = true;
+        BitmapFactory.decodeByteArray(bytes, 0, bytes.length, bounds);
+
+        int sample = 1;
+        int longest = Math.max(bounds.outWidth, bounds.outHeight);
+        int maxPixels = host.dp(720);
+        while (longest / sample > maxPixels) {
+            sample *= 2;
+        }
+
+        BitmapFactory.Options options = new BitmapFactory.Options();
+        options.inSampleSize = sample;
+        return BitmapFactory.decodeByteArray(bytes, 0, bytes.length, options);
     }
 }
