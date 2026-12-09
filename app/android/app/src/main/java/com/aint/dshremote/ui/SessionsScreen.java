@@ -571,6 +571,12 @@ public final class SessionsScreen {
                     : item.running ? UiKit.GREEN : DOT_IDLE);
             dot.setBackground(dotShape);
 
+            // Empty workspaces keep a shaded band (they are parked and recede); normal ones
+            // stay flush with the canvas. Both keep the ripple for the long press.
+            view.setBackgroundResource(item.empty
+                    ? R.drawable.bg_section_band
+                    : R.drawable.bg_section_ripple);
+
             // Empty workspaces stay visible but recede: they are parked at the bottom.
             view.setAlpha(item.empty && !item.pinned ? 0.55f : 1f);
             title.setTextColor(item.pinned
