@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Continuous-curvature rounded rectangle, used by every button background. -->
+    <declare-styleable name="SquircleDrawable">
+        <attr name="squircleFill" format="color" />
+        <attr name="squircleRadius" format="dimension" />
+        <attr name="squircleSmoothing" format="float" />
+    </declare-styleable>
+</resources>

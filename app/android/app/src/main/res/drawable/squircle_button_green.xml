@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<com.aint.dshremote.ui.widget.SquircleDrawable xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    app:squircleFill="@color/green"
+    app:squircleRadius="12dp"
+    app:squircleSmoothing="0.6" />
