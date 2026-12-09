@@ -10,6 +10,7 @@ import android.widget.BaseAdapter;
 import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.ListView;
+import android.widget.PopupWindow;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -180,19 +181,40 @@ public final class SessionsScreen {
 
     /** Unpairing drops the token, so it asks first instead of taking one stray tap. */
     /**
-     * Ask before changing the order: a long press must never silently rearrange the list.
-     * Pinning is per-phone state, so it does not touch the computer's workspace order.
+     * Long-press menu in the style of a native context menu: rounded card, one icon + label
+     * row per action. Pinning is per-phone state, so it never touches the computer's order.
      */
-    private void togglePin(String workspaceId, String title, boolean pinned) {
-        String action = pinned ? "取消置顶" : "置顶此工作区";
-        new AlertDialog.Builder(host.activity())
-                .setTitle(title)
-                .setItems(new String[]{action}, (dialog, which) -> {
-                    host.prefs().setWorkspacePinned(workspaceId, !pinned);
-                    rebuildRows();
-                })
-                .setNegativeButton("取消", null)
-                .show();
+    private void showPinMenu(View anchor, String workspaceId, String title, boolean pinned) {
+        View content = host.activity().getLayoutInflater()
+                .inflate(R.layout.view_context_menu, null, false);
+        LinearLayout items = content.findViewById(R.id.menu_items);
+
+        PopupWindow popup = new PopupWindow(content,
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, true);
+        popup.setBackgroundDrawable(null);
+        popup.setOutsideTouchable(true);
+        popup.setElevation(host.dp(10));
+
+        addMenuRow(items, R.drawable.ic_pin, pinned ? "取消置顶" : "置顶此工作区", popup, () -> {
+            host.prefs().setWorkspacePinned(workspaceId, !pinned);
+            rebuildRows();
+        });
+
+        // Anchor just below the touched row so the menu never covers the title it acts on.
+        popup.showAsDropDown(anchor, host.dp(8), 0);
+    }
+
+    private void addMenuRow(LinearLayout container, int iconRes, String label,
+                            PopupWindow popup, Runnable action) {
+        View row = host.activity().getLayoutInflater()
+                .inflate(R.layout.item_menu_row, container, false);
+        ((android.widget.ImageView) row.findViewById(R.id.menu_icon)).setImageResource(iconRes);
+        ((TextView) row.findViewById(R.id.menu_label)).setText(label);
+        row.setOnClickListener(v -> {
+            popup.dismiss();
+            action.run();
+        });
+        container.addView(row);
     }
 
     /** Re-sorts the cached payload; no network call, so the pin takes effect immediately. */
@@ -548,14 +570,10 @@ public final class SessionsScreen {
                     ? UiKit.color(host.activity(), R.color.accent)
                     : UiKit.color(host.activity(), R.color.text));
 
-            view.setOnClickListener(v -> {
-                if (item.workspaceId != null) {
-                    togglePin(item.workspaceId, item.title, item.pinned);
-                }
-            });
+            view.setOnClickListener(null);
             view.setOnLongClickListener(v -> {
                 if (item.workspaceId != null) {
-                    togglePin(item.workspaceId, item.title, item.pinned);
+                    showPinMenu(view, item.workspaceId, item.title, item.pinned);
                 }
                 return true;
             });
