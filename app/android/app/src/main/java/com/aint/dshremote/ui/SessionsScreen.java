@@ -556,13 +556,11 @@ public final class SessionsScreen {
             View block = view.findViewById(R.id.section_row);
             TextView title = view.findViewById(R.id.session_section_title);
             TextView detail = view.findViewById(R.id.session_section_detail);
-            TextView count = view.findViewById(R.id.session_section_count);
             TextView pinTag = view.findViewById(R.id.session_section_pin);
             View dot = view.findViewById(R.id.session_section_dot);
 
             title.setText(item.title);
             detail.setText(item.subtitle);
-            count.setText(String.valueOf(sessionCountOf(item)));
             pinTag.setVisibility(item.pinned ? View.VISIBLE : View.GONE);
 
             GradientDrawable dotShape = new GradientDrawable();
@@ -593,18 +591,6 @@ public final class SessionsScreen {
                 return true;
             });
             return view;
-        }
-
-        private int sessionCountOf(ListRow item) {
-            int index = sessionRows.indexOf(item);
-            int count = 0;
-            for (int i = index + 1; i < sessionRows.size(); i++) {
-                if (sessionRows.get(i).section) {
-                    break;
-                }
-                count++;
-            }
-            return count;
         }
 
         private View sessionView(JSONObject session, View convertView, ViewGroup parent) {

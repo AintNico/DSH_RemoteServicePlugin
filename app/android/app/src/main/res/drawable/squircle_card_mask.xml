@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Mask for the session-card ripple: identical geometry to squircle_card_fill, otherwise the
+     pressed state shows the old circular-corner shape over the new one. -->
+<com.aint.dshremote.ui.widget.SquircleDrawable xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    app:squircleCorners="left"
+    app:squircleFill="@color/white"
+    app:squircleRatio="0.22"
+    app:squircleSmoothing="0.6" />
