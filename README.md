@@ -98,7 +98,33 @@ node --input-type=module -e "await import('./index.js')"
 npm run build:desktop
 ```
 
-### 安卓端代码结构
+### 桌面端代码结构
+
+`MainWindow` 按功能拆成 partial 文件，一个功能一个文件；`Services/` 放与 UI 无关的逻辑，
+`Models/` 只放 DTO 与视图模型：
+
+| 文件 | 职责 |
+|---|---|
+| `MainWindow.xaml.cs` | 窗口本身：状态字段、构造、尺寸、关闭行为 |
+| `MainWindow.Tray.cs` | 托盘图标与窗口显隐 |
+| `MainWindow.Connection.cs` | 连接、忙碌态、局域网地址、离线提示 |
+| `MainWindow.Sessions.cs` | 工作区/会话列表加载与选中 |
+| `MainWindow.Approvals.cs` | 审批策略开关 |
+| `MainWindow.Stream.cs` | SSE 实时流与帧分发 |
+| `MainWindow.ApprovalCards.cs` | 审批卡片渲染、作答、倒计时 |
+| `MainWindow.Chat.cs` | 消息气泡、输入与发送 |
+| `MainWindow.Files.cs` | 附件、工作区文件浏览与下载 |
+| `MainWindow.Pairing.cs` | 配对码弹窗、二维码、地址复制 |
+| `MainWindow.Tunnel.cs` | 远程访问（SSH 隧道）弹窗 |
+| `MainWindow.Helpers.cs` | 标题/时间格式化等纯函数 |
+| `Services/RemoteApi.cs` | 全部 HTTP 端点与错误映射 |
+| `Services/TunnelService.cs` | localhost.run 隧道进程与地址解析 |
+| `Services/NetworkInfo.cs` | 局域网地址探测 |
+| `Services/SettingsStore.cs` | 本地设置读写 |
+
+新增一块功能时：新建 `MainWindow.<功能>.cs`（partial），字段放 `MainWindow.xaml.cs`，
+不要在别处再开一个 `Window` 类。
+
 
 三个页面各自一个文件，`MainActivity` 只做路由：
 
