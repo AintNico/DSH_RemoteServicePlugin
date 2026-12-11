@@ -146,14 +146,32 @@ public final class Api {
     }
 
     public JSONArray messages(String sessionId) throws IOException {
-        return messages(sessionId, 0);
+        return messagesPayload(sessionId, 0, 0, 0).optJSONArray("messages");
     }
 
     /** Fetches the conversation surface, optionally only events newer than {@code since}. */
     public JSONArray messages(String sessionId, long since) throws IOException {
-        String query = since > 0 ? "?since=" + since : "";
-        return request("/api/sessions/" + enc(sessionId) + "/messages" + query, "GET", null)
-                .optJSONArray("messages");
+        return messagesPayload(sessionId, since, 0, 0).optJSONArray("messages");
+    }
+
+    /**
+     * One window of the conversation. {@code limit} keeps the newest rows on first load,
+     * {@code before} pages older ones; the reply also carries {@code hasMore} and
+     * {@code oldestSeq} so the chat can page without re-reading everything.
+     */
+    public JSONObject messagesPayload(String sessionId, long since, long before, int limit)
+            throws IOException {
+        StringBuilder query = new StringBuilder();
+        if (since > 0) {
+            query.append(query.length() == 0 ? "?" : "&").append("since=").append(since);
+        }
+        if (before > 0) {
+            query.append(query.length() == 0 ? "?" : "&").append("before=").append(before);
+        }
+        if (limit > 0) {
+            query.append(query.length() == 0 ? "?" : "&").append("limit=").append(limit);
+        }
+        return request("/api/sessions/" + enc(sessionId) + "/messages" + query, "GET", null);
     }
 
     public void prompt(String sessionId, String text) throws IOException {

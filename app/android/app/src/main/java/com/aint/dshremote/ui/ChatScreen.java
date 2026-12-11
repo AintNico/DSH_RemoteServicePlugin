@@ -10,6 +10,7 @@ import android.net.Uri;
 import android.provider.OpenableColumns;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.AbsListView;
 import android.widget.BaseAdapter;
 import android.widget.Button;
 import android.widget.EditText;
@@ -71,6 +72,11 @@ public final class ChatScreen {
     private TextView pendingLabel;
     private boolean uploading;
     private long lastSeq;
+    private long oldestSeq;
+    private boolean hasOlder;
+    private boolean loadingOlder;
+    /** Rows requested per page; a long history is paged instead of pulled at once. */
+    private static final int PAGE_SIZE = 80;
     private StringBuilder streamBuffer;
     private JSONObject streamingMessage;
     private PendingTray tray;
@@ -140,6 +146,21 @@ public final class ChatScreen {
         attachButton.setOnClickListener(v -> host.startFilePicker());
         files.setOnClickListener(v -> browser.show());
 
+        // Reaching the top pulls the previous window; without this the chat would only ever
+        // hold what the first request asked for.
+        chatList.setOnScrollListener(new AbsListView.OnScrollListener() {
+            @Override
+            public void onScrollStateChanged(AbsListView view, int scrollState) {
+            }
+
+            @Override
+            public void onScroll(AbsListView view, int firstVisible, int visibleCount, int total) {
+                if (firstVisible == 0 && hasOlder && !loadingOlder && !messages.isEmpty()) {
+                    loadOlder();
+                }
+            }
+        });
+
         host.showView(root);
         tray.showAll();
         if (initialShare != null) {
@@ -155,19 +176,37 @@ public final class ChatScreen {
         }
     }
 
+    /** Drops the newest rows when paging backwards would otherwise exceed the budget. */
+    private void trimFromEnd() {
+        while (messages.size() > MAX_MESSAGES) {
+            messages.remove(messages.size() - 1);
+        }
+    }
+
+    /**
+     * Loads the newest window only. A long session is hundreds of KB (335 KB for this repo's
+     * demo session), which takes minutes over a tunnel; older rows arrive on demand when the
+     * user scrolls to the top.
+     */
     private void loadMessages() {
         final String target = sessionId;
         host.io().execute(() -> {
             try {
-                JSONArray array = host.api().messages(target);
+                JSONObject payload = host.api().messagesPayload(target, 0, 0, PAGE_SIZE);
+                JSONArray array = payload.optJSONArray("messages");
                 List<JSONObject> rows = new ArrayList<>();
                 long maxSeq = 0;
+                long minSeq = Long.MAX_VALUE;
                 for (int i = 0; i < (array == null ? 0 : array.length()); i++) {
                     JSONObject row = array.getJSONObject(i);
                     rows.add(row);
-                    maxSeq = Math.max(maxSeq, row.optLong("seq", 0));
+                    long seq = row.optLong("seq", 0);
+                    maxSeq = Math.max(maxSeq, seq);
+                    minSeq = Math.min(minSeq, seq);
                 }
                 final long throughSeq = maxSeq;
+                final long oldest = rows.isEmpty() ? 0 : minSeq;
+                final boolean more = payload.optBoolean("hasMore", false);
                 host.main().post(() -> {
                     if (target == null || !target.equals(sessionId)) {
                         return;
@@ -176,12 +215,56 @@ public final class ChatScreen {
                     messages.addAll(rows);
                     trimMessages();
                     lastSeq = throughSeq;
+                    oldestSeq = oldest;
+                    hasOlder = more;
                     chatAdapter.notifyDataSetChanged();
                     scrollToBottom();
                 });
             } catch (Exception exception) {
                 host.main().post(() -> Toast.makeText(host.activity(),
                         host.friendly(exception), Toast.LENGTH_LONG).show());
+            }
+        });
+    }
+
+    /** Pages one window backwards, keeping the rows the user is looking at in place. */
+    private void loadOlder() {
+        final String target = sessionId;
+        final long before = oldestSeq;
+        if (before <= 0 || loadingOlder) {
+            return;
+        }
+        loadingOlder = true;
+        host.io().execute(() -> {
+            try {
+                JSONObject payload = host.api().messagesPayload(target, 0, before, PAGE_SIZE);
+                JSONArray array = payload.optJSONArray("messages");
+                List<JSONObject> rows = new ArrayList<>();
+                for (int i = 0; i < (array == null ? 0 : array.length()); i++) {
+                    rows.add(array.getJSONObject(i));
+                }
+                final boolean more = payload.optBoolean("hasMore", false);
+                host.main().post(() -> {
+                    loadingOlder = false;
+                    if (target == null || !target.equals(sessionId) || rows.isEmpty()) {
+                        hasOlder = more;
+                        return;
+                    }
+                    messages.addAll(0, rows);
+                    oldestSeq = rows.get(0).optLong("seq", oldestSeq);
+                    hasOlder = more;
+                    trimFromEnd();
+                    chatAdapter.notifyDataSetChanged();
+                    // Keep the previously first visible row under the user's finger.
+                    if (chatList != null) {
+                        chatList.setSelection(rows.size());
+                    }
+                });
+            } catch (Exception exception) {
+                host.main().post(() -> {
+                    loadingOlder = false;
+                    Toast.makeText(host.activity(), host.friendly(exception), Toast.LENGTH_SHORT).show();
+                });
             }
         });
     }
