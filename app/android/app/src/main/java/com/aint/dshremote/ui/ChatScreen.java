@@ -75,6 +75,8 @@ public final class ChatScreen {
     private long oldestSeq;
     private boolean hasOlder;
     private boolean loadingOlder;
+    /** Top-paging stays off until the first scroll-to-bottom has placed the list at the end. */
+    private boolean pagingArmed;
     /** Rows requested per page; a long history is paged instead of pulled at once. */
     private static final int PAGE_SIZE = 80;
     private StringBuilder streamBuffer;
@@ -147,7 +149,9 @@ public final class ChatScreen {
         files.setOnClickListener(v -> browser.show());
 
         // Reaching the top pulls the previous window; without this the chat would only ever
-        // hold what the first request asked for.
+        // hold what the first request asked for. Paging is armed only after the initial
+        // scroll-to-bottom: during the first layout onScroll reports firstVisible == 0, which
+        // used to fire loadOlder immediately and left the screen in the middle of the history.
         chatList.setOnScrollListener(new AbsListView.OnScrollListener() {
             @Override
             public void onScrollStateChanged(AbsListView view, int scrollState) {
@@ -155,9 +159,17 @@ public final class ChatScreen {
 
             @Override
             public void onScroll(AbsListView view, int firstVisible, int visibleCount, int total) {
-                if (firstVisible == 0 && hasOlder && !loadingOlder && !messages.isEmpty()) {
-                    loadOlder();
+                if (!pagingArmed || loadingOlder || !hasOlder || messages.isEmpty()) {
+                    return;
                 }
+                if (firstVisible != 0) {
+                    return;
+                }
+                // Only at the real top, not while a short window is still being laid out.
+                if (view.getChildCount() == 0 || view.getChildAt(0).getTop() < 0) {
+                    return;
+                }
+                loadOlder();
             }
         });
 
@@ -217,6 +229,7 @@ public final class ChatScreen {
                     lastSeq = throughSeq;
                     oldestSeq = oldest;
                     hasOlder = more;
+                    pagingArmed = false;
                     chatAdapter.notifyDataSetChanged();
                     scrollToBottom();
                 });
@@ -607,6 +620,8 @@ public final class ChatScreen {
                 if (chatList.getCount() > 0) {
                     chatList.setSelection(chatList.getCount() - 1);
                 }
+                // Arm top-paging only once the list has been placed at the bottom.
+                pagingArmed = true;
             });
         }
     }

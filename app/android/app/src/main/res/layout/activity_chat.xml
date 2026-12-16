@@ -85,7 +85,8 @@
         android:divider="@null"
         android:dividerHeight="0dp"
         android:paddingTop="6dp"
-        android:paddingBottom="6dp" />
+        android:paddingBottom="6dp"
+        android:scrollbars="none" />
 
     <!-- Collapsible approval tray: a header with the count plus a scrollable list, so a burst
          of approvals can never push the conversation off screen. -->
