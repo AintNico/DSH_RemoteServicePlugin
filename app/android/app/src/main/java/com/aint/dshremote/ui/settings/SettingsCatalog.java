@@ -34,6 +34,13 @@ public final class SettingsCatalog {
                 new PluginSource(host.api(), PluginSource.TAKEOVER),
                 null));
 
+        items.add(SettingItem.toggle(
+                "injected",
+                "显示 DSH 自动上下文",
+                "DSH 每轮自动注入的环境说明与时间戳。关闭时这些内容不显示在会话里。",
+                new PrefsSource(host.prefs()::showInjected, host.prefs()::setShowInjected),
+                null));
+
         return items;
     }
 }

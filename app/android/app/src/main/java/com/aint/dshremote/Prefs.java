@@ -49,6 +49,15 @@ public final class Prefs {
         prefs.edit().putBoolean("showArchived", show).apply();
     }
 
+    /** Settings: whether DSH's per-turn injected context is shown in the chat. */
+    public boolean showInjected() {
+        return prefs.getBoolean("showInjected", false);
+    }
+
+    public void setShowInjected(boolean show) {
+        prefs.edit().putBoolean("showInjected", show).apply();
+    }
+
     /** Workspaces the user pinned on this phone, independent of the computer's own order. */
     public boolean isWorkspacePinned(String workspaceId) {
         return pinnedWorkspaces().contains(workspaceId);

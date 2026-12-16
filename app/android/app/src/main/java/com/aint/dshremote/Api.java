@@ -146,21 +146,23 @@ public final class Api {
     }
 
     public JSONArray messages(String sessionId) throws IOException {
-        return messagesPayload(sessionId, 0, 0, 0).optJSONArray("messages");
+        return messagesPayload(sessionId, 0, 0, 0, false).optJSONArray("messages");
     }
 
     /** Fetches the conversation surface, optionally only events newer than {@code since}. */
     public JSONArray messages(String sessionId, long since) throws IOException {
-        return messagesPayload(sessionId, since, 0, 0).optJSONArray("messages");
+        return messagesPayload(sessionId, since, 0, 0, false).optJSONArray("messages");
     }
 
     /**
      * One window of the conversation. {@code limit} keeps the newest rows on first load,
      * {@code before} pages older ones; the reply also carries {@code hasMore} and
      * {@code oldestSeq} so the chat can page without re-reading everything.
+     *
+     * @param includeInjected also return DSH's per-turn injected context
      */
-    public JSONObject messagesPayload(String sessionId, long since, long before, int limit)
-            throws IOException {
+    public JSONObject messagesPayload(String sessionId, long since, long before, int limit,
+                                      boolean includeInjected) throws IOException {
         StringBuilder query = new StringBuilder();
         if (since > 0) {
             query.append(query.length() == 0 ? "?" : "&").append("since=").append(since);
@@ -170,6 +172,9 @@ public final class Api {
         }
         if (limit > 0) {
             query.append(query.length() == 0 ? "?" : "&").append("limit=").append(limit);
+        }
+        if (includeInjected) {
+            query.append(query.length() == 0 ? "?" : "&").append("injected=1");
         }
         return request("/api/sessions/" + enc(sessionId) + "/messages" + query, "GET", null);
     }

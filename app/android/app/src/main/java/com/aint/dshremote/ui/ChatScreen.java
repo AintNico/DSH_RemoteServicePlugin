@@ -204,7 +204,7 @@ public final class ChatScreen {
         final String target = sessionId;
         host.io().execute(() -> {
             try {
-                JSONObject payload = host.api().messagesPayload(target, 0, 0, PAGE_SIZE);
+                JSONObject payload = host.api().messagesPayload(target, 0, 0, PAGE_SIZE, host.prefs().showInjected());
                 JSONArray array = payload.optJSONArray("messages");
                 List<JSONObject> rows = new ArrayList<>();
                 long maxSeq = 0;
@@ -250,7 +250,7 @@ public final class ChatScreen {
         loadingOlder = true;
         host.io().execute(() -> {
             try {
-                JSONObject payload = host.api().messagesPayload(target, 0, before, PAGE_SIZE);
+                JSONObject payload = host.api().messagesPayload(target, 0, before, PAGE_SIZE, host.prefs().showInjected());
                 JSONArray array = payload.optJSONArray("messages");
                 List<JSONObject> rows = new ArrayList<>();
                 for (int i = 0; i < (array == null ? 0 : array.length()); i++) {
@@ -291,7 +291,7 @@ public final class ChatScreen {
         final long since = lastSeq;
         host.io().execute(() -> {
             try {
-                JSONArray array = host.api().messages(target, since);
+                JSONArray array = host.api().messagesPayload(target, since, 0, 0, host.prefs().showInjected()).optJSONArray("messages");
                 List<JSONObject> rows = new ArrayList<>();
                 long maxSeq = since;
                 for (int i = 0; i < (array == null ? 0 : array.length()); i++) {
@@ -525,6 +525,10 @@ public final class ChatScreen {
                     removeStreamingPlaceholder();
                 }
                 lastSeq = seq;
+                // Injected context follows the same switch as the history requests.
+                if (frame.optBoolean("injected") && !host.prefs().showInjected()) {
+                    return;
+                }
                 messages.add(frame);
                 if (chatAdapter != null) {
                     chatAdapter.notifyDataSetChanged();
