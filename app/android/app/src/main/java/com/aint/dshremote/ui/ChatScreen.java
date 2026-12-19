@@ -2,14 +2,18 @@ package com.aint.dshremote.ui;
 
 import android.app.Activity;
 import android.content.ClipData;
+import android.content.ClipboardManager;
+import android.content.Context;
 import android.content.Intent;
 import android.database.Cursor;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.net.Uri;
+import android.os.Build;
 import android.provider.OpenableColumns;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.PopupWindow;
 import android.widget.AbsListView;
 import android.widget.BaseAdapter;
 import android.widget.Button;
@@ -703,8 +707,101 @@ public final class ChatScreen {
                 text.setText(rendered);
             }
             bindImages(image, message);
+            final View row = view;
+            view.setOnLongClickListener(v -> {
+                showMessageMenu(row, message);
+                return true;
+            });
             return view;
         }
+    }
+
+    /** Long-press menu on a message: copy the text, or open an attached image. */
+    private void showMessageMenu(View anchor, JSONObject message) {
+        String text = message.optString("text", "");
+        JSONArray images = message.optJSONArray("images");
+        boolean hasImage = images != null && images.length() > 0;
+        if (text.isEmpty() && !hasImage) {
+            return;
+        }
+
+        View content = host.activity().getLayoutInflater()
+                .inflate(R.layout.view_context_menu, null, false);
+        LinearLayout items = content.findViewById(R.id.menu_items);
+        PopupWindow popup = new PopupWindow(content,
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, true);
+        popup.setBackgroundDrawable(null);
+        popup.setOutsideTouchable(true);
+        popup.setElevation(host.dp(10));
+
+        if (!text.isEmpty()) {
+            addMessageMenuRow(items, R.drawable.ic_copy, "复制文本", popup, () -> copyMessageText(text));
+        }
+        if (hasImage) {
+            addMessageMenuRow(items, R.drawable.ic_image, "预览图片", popup, () -> openChatImage(message));
+        }
+        popup.showAsDropDown(anchor, host.dp(8), 0);
+    }
+
+    private void addMessageMenuRow(LinearLayout container, int iconRes, String label,
+                                   PopupWindow popup, Runnable action) {
+        View row = host.activity().getLayoutInflater()
+                .inflate(R.layout.item_menu_row, container, false);
+        ImageView icon = row.findViewById(R.id.menu_icon);
+        icon.setImageResource(iconRes);
+        icon.setColorFilter(UiKit.color(host.activity(), R.color.accent));
+        ((TextView) row.findViewById(R.id.menu_label)).setText(label);
+        row.setOnClickListener(v -> {
+            popup.dismiss();
+            action.run();
+        });
+        container.addView(row);
+    }
+
+    private void copyMessageText(String text) {
+        ClipboardManager clipboard =
+                (ClipboardManager) host.activity().getSystemService(Context.CLIPBOARD_SERVICE);
+        if (clipboard == null) {
+            return;
+        }
+        clipboard.setPrimaryClip(ClipData.newPlainText("DSH 消息", text));
+        // Android 13+ shows its own confirmation; an extra toast would duplicate it.
+        if (Build.VERSION.SDK_INT < 33) {
+            UiKit.toast(host.activity(), "已复制");
+        }
+    }
+
+    /** Fetches the full attachment and opens the shared viewer. */
+    private void openChatImage(JSONObject message) {
+        if (host.api() == null) {
+            return;
+        }
+        JSONArray images = message.optJSONArray("images");
+        JSONObject first = images == null ? null : images.optJSONObject(0);
+        if (first == null) {
+            return;
+        }
+        final String attachmentId = first.optString("attachmentId", "");
+        if (attachmentId.isEmpty()) {
+            return;
+        }
+        final String mediaType = first.optString("mediaType", "image/png");
+        final String rawName = first.isNull("name") ? "" : first.optString("name", "");
+        final String fallbackName = "image-" + message.optLong("seq", 0);
+        final String target = sessionId;
+        host.io().execute(() -> {
+            try {
+                byte[] bytes = host.api().attachment(target, attachmentId);
+                if (bytes == null || bytes.length == 0) {
+                    throw new Exception("图片为空");
+                }
+                String name = ImagePreview.ensureFileName(rawName, mediaType, fallbackName);
+                host.main().post(() -> ImagePreview.show(host, bytes, name, mediaType));
+            } catch (Exception exception) {
+                host.main().post(() -> UiKit.toast(host.activity(),
+                        "打开图片失败：" + host.friendly(exception)));
+            }
+        });
     }
 
     /**
@@ -730,6 +827,11 @@ public final class ChatScreen {
         }
 
         view.setTag(attachmentId);
+        view.setOnClickListener(v -> openChatImage(message));
+        view.setOnLongClickListener(v -> {
+            showMessageMenu(view, message);
+            return true;
+        });
         Bitmap cached = imageCache.get(attachmentId);
         if (cached != null) {
             view.setImageBitmap(cached);

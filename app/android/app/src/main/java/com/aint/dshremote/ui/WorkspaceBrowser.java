@@ -15,6 +15,7 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.view.WindowManager;
 import android.widget.Button;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
@@ -91,7 +92,9 @@ public final class WorkspaceBrowser {
         final Runnable[] refresh = new Runnable[1];
 
         paint[0] = () -> {
-            pathView.setText(current[0]);
+            pathView.setText(".".equals(current[0])
+                    ? "工作区根目录"
+                    : "工作区根目录  ·  " + current[0].replace("/", "  ·  "));
             rows.removeAllViews();
 
             if (items.isEmpty()) {
@@ -99,6 +102,7 @@ public final class WorkspaceBrowser {
                 empty.setText("（空目录）");
                 empty.setTextSize(13);
                 empty.setTextColor(UiKit.color(activity, R.color.muted));
+                empty.setPadding(host.dp(14), host.dp(12), host.dp(14), host.dp(12));
                 rows.addView(empty);
             }
 
@@ -109,21 +113,34 @@ public final class WorkspaceBrowser {
                 final String fullPath = ".".equals(current[0]) ? name : current[0] + "/" + name;
 
                 View rowView = activity.getLayoutInflater().inflate(R.layout.item_workspace_entry, rows, false);
-                TextView check = rowView.findViewById(R.id.entry_check);
-                TextView icon = rowView.findViewById(R.id.entry_icon);
+                ImageView check = rowView.findViewById(R.id.entry_check);
+                ImageView icon = rowView.findViewById(R.id.entry_icon);
                 TextView nameView = rowView.findViewById(R.id.entry_name);
                 TextView meta = rowView.findViewById(R.id.entry_meta);
 
                 boolean picked = selected.contains(fullPath);
                 if (selectionMode[0] && !directory) {
                     check.setVisibility(View.VISIBLE);
-                    check.setText(picked ? "☑" : "☐");
-                    check.setTextColor(UiKit.color(activity, picked ? R.color.accent : R.color.muted));
+                    check.setImageResource(picked
+                            ? R.drawable.ic_check_box : R.drawable.ic_check_box_outline);
+                    check.setColorFilter(UiKit.color(activity, picked ? R.color.accent : R.color.muted));
                 } else {
                     check.setVisibility(View.GONE);
                 }
+                rowView.setBackgroundResource(picked
+                        ? R.drawable.bg_row_selected : R.drawable.bg_row_ripple);
 
-                icon.setText(directory ? "📁" : "📄");
+                if (directory) {
+                    icon.setImageResource(R.drawable.ic_folder);
+                    icon.setColorFilter(UiKit.color(activity, R.color.accent));
+                } else if (ImagePreview.isImageName(name)) {
+                    icon.setImageResource(R.drawable.ic_image);
+                    icon.setColorFilter(UiKit.color(activity, R.color.green));
+                } else {
+                    icon.setImageResource(R.drawable.ic_file);
+                    icon.setColorFilter(UiKit.color(activity, R.color.muted));
+                }
+
                 nameView.setText(name);
                 nameView.setTypeface(null, directory ? Typeface.BOLD : Typeface.NORMAL);
                 if (!directory && size > 0) {
@@ -146,6 +163,10 @@ public final class WorkspaceBrowser {
                         refresh[0].run();
                         return;
                     }
+                    if (ImagePreview.isImageName(name)) {
+                        previewWorkspaceImage(target, fullPath, name, status);
+                        return;
+                    }
                     // Nothing is fetched until the user picks an action.
                     chooseFileAction(target, fullPath, name, status);
                 });
@@ -163,8 +184,8 @@ public final class WorkspaceBrowser {
 
             selectionBar.setVisibility(selectionMode[0] ? View.VISIBLE : View.GONE);
             status.setText(selectionMode[0]
-                    ? "已选 " + selected.size() + " 项（长按或点选，可多选）"
-                    : items.size() + " 项 · 长按文件可多选");
+                    ? "已选 " + selected.size() + " 项 · 点击文件继续选择"
+                    : items.size() + " 项 · 点击打开或预览，长按多选");
         };
 
         refresh[0] = () -> {
@@ -193,12 +214,6 @@ public final class WorkspaceBrowser {
         };
 
         up.setOnClickListener(v -> {
-            if (selectionMode[0]) {
-                selectionMode[0] = false;
-                selected.clear();
-                paint[0].run();
-                return;
-            }
             if (".".equals(current[0])) {
                 Toast.makeText(activity, "已经在工作区根目录", Toast.LENGTH_SHORT).show();
                 return;
@@ -208,15 +223,7 @@ public final class WorkspaceBrowser {
             refresh[0].run();
         });
 
-        close.setOnClickListener(v -> {
-            if (selectionMode[0]) {
-                selectionMode[0] = false;
-                selected.clear();
-                paint[0].run();
-                return;
-            }
-            dialog.dismiss();
-        });
+        close.setOnClickListener(v -> dialog.dismiss());
 
         cancelSelection.setOnClickListener(v -> {
             selectionMode[0] = false;
@@ -239,6 +246,31 @@ public final class WorkspaceBrowser {
         });
 
         refresh[0].run();
+    }
+
+    /** Downloads an image file and opens the shared viewer (save / share inside). */
+    private void previewWorkspaceImage(String target, String fullPath, String name, TextView status) {
+        status.setText("正在加载图片…");
+        host.io().execute(() -> {
+            try {
+                JSONObject signed = host.api().signFile(target, fullPath);
+                String url = signed.optString("url", "");
+                if (url.isEmpty()) {
+                    throw new Exception("服务端没有返回下载地址");
+                }
+                java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+                host.api().download(url, out);
+                byte[] bytes = out.toByteArray();
+                String fileName = UiKit.safeFileName(name);
+                String mime = ImagePreview.mimeOfName(fileName);
+                host.main().post(() -> {
+                    status.setText("点击图片可保存或分享");
+                    ImagePreview.show(host, bytes, fileName, mime);
+                });
+            } catch (Exception exception) {
+                host.main().post(() -> status.setText("加载失败：" + host.friendly(exception)));
+            }
+        });
     }
 
     private void chooseFileAction(String target, String fullPath, String name, TextView status) {
