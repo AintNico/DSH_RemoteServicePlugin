@@ -11,6 +11,9 @@ import android.graphics.BitmapFactory;
 import android.net.Uri;
 import android.os.Build;
 import android.provider.OpenableColumns;
+import android.view.ActionMode;
+import android.view.Menu;
+import android.view.MenuItem;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.PopupWindow;
@@ -65,6 +68,8 @@ public final class ChatScreen {
                 }
             };
     private static final int IMAGE_CACHE_KB = 16 * 1024;
+    /** Id of the "复制全文" item added to the native text-selection toolbar. */
+    private static final int MENU_COPY_ALL = 0x44534801;
     private final List<PendingFile> pendingFiles = new ArrayList<>();
 
     private ChatAdapter chatAdapter;
@@ -707,6 +712,35 @@ public final class ChatScreen {
                 text.setText(rendered);
             }
             bindImages(image, message);
+            final String copyText = raw;
+            // Long-press on the bubble text keeps Android's native selection (partial copy
+            // included); adding "复制全文" to the selection toolbar covers the whole message.
+            text.setCustomSelectionActionModeCallback(new ActionMode.Callback() {
+                @Override
+                public boolean onCreateActionMode(ActionMode mode, Menu menu) {
+                    menu.add(Menu.NONE, MENU_COPY_ALL, Menu.NONE, "复制全文");
+                    return true;
+                }
+
+                @Override
+                public boolean onPrepareActionMode(ActionMode mode, Menu menu) {
+                    return false;
+                }
+
+                @Override
+                public boolean onActionItemClicked(ActionMode mode, MenuItem item) {
+                    if (item.getItemId() == MENU_COPY_ALL) {
+                        copyMessageText(copyText);
+                        mode.finish();
+                        return true;
+                    }
+                    return false;
+                }
+
+                @Override
+                public void onDestroyActionMode(ActionMode mode) {
+                }
+            });
             final View row = view;
             view.setOnLongClickListener(v -> {
                 showMessageMenu(row, message);
