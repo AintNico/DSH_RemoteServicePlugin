@@ -193,7 +193,8 @@ public final class SessionsScreen {
 
         PopupWindow popup = new PopupWindow(content,
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, true);
-        popup.setBackgroundDrawable(null);
+        // A real background (not null) lets the elevation shadow follow the menu's outline.
+        popup.setBackgroundDrawable(host.activity().getDrawable(R.drawable.bg_menu));
         popup.setOutsideTouchable(true);
         popup.setElevation(host.dp(10));
 
@@ -239,7 +240,8 @@ public final class SessionsScreen {
         LinearLayout items = content.findViewById(R.id.menu_items);
         PopupWindow popup = new PopupWindow(content,
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, true);
-        popup.setBackgroundDrawable(null);
+        // A real background (not null) lets the elevation shadow follow the menu's outline.
+        popup.setBackgroundDrawable(host.activity().getDrawable(R.drawable.bg_menu));
         popup.setOutsideTouchable(true);
         popup.setElevation(host.dp(10));
 
@@ -688,9 +690,13 @@ public final class SessionsScreen {
             String state = running ? "运行中" : "空闲";
             subtitle.setText((archived ? state + " · 已归档" : state) + " · " + session.optString("cwd", ""));
 
+            // Archived sessions are shown only when the switch is on; keep them visibly greyed.
+            title.setTextColor(UiKit.color(host.activity(), archived ? R.color.muted : R.color.text));
+            view.setAlpha(archived ? 0.55f : 1f);
+
             GradientDrawable dotShape = new GradientDrawable();
             dotShape.setShape(GradientDrawable.OVAL);
-            dotShape.setColor(running ? UiKit.GREEN : DOT_IDLE);
+            dotShape.setColor(archived ? DOT_IDLE : running ? UiKit.GREEN : DOT_IDLE);
             dot.setBackground(dotShape);
 
             final String id = session.optString("id");

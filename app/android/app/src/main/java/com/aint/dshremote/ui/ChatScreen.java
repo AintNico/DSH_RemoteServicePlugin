@@ -788,7 +788,8 @@ public final class ChatScreen {
         LinearLayout items = content.findViewById(R.id.menu_items);
         PopupWindow popup = new PopupWindow(content,
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, true);
-        popup.setBackgroundDrawable(null);
+        // A real background (not null) lets the elevation shadow follow the menu's outline.
+        popup.setBackgroundDrawable(host.activity().getDrawable(R.drawable.bg_menu));
         popup.setOutsideTouchable(true);
         popup.setElevation(host.dp(10));
 

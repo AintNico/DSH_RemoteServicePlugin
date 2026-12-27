@@ -3,6 +3,8 @@
     <!-- Continuous-curvature rounded rectangle, used by every button background. -->
     <declare-styleable name="SquircleDrawable">
         <attr name="squircleFill" format="color" />
+        <attr name="squircleStroke" format="color" />
+        <attr name="squircleStrokeWidth" format="dimension" />
         <attr name="squircleRadius" format="dimension" />
         <attr name="squircleSmoothing" format="float" />
         <!-- Radius as a fraction of the height (design rule: r = h × 0.25). Wins over

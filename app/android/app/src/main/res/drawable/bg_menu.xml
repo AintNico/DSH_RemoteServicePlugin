@@ -1,7 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Long-press menu surface: continuous curvature, matching the dialog and buttons. -->
+<!-- Long-press menu surface: white card with a visible edge so it separates from the
+     light canvas behind it. The outline also lets the popup's elevation shadow follow it. -->
 <com.aint.dshremote.ui.widget.SquircleDrawable xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     app:squircleFill="@color/white"
+    app:squircleStroke="@color/menu_edge"
+    app:squircleStrokeWidth="1.5dp"
     app:squircleRadius="16dp"
     app:squircleSmoothing="0.6" />

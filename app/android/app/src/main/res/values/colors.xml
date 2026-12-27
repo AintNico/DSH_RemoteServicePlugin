@@ -8,6 +8,7 @@
     <color name="band">#FFE7EBF1</color>
     <color name="danger">#FFD93025</color>
     <color name="line">#FFE8EAED</color>
+    <color name="menu_edge">#FFB1BCCB</color>
     <color name="white">#FFFFFFFF</color>
     <color name="approval_card">#FFFFF4E5</color>
     <color name="dot_idle">#FFC4C8CE</color>
