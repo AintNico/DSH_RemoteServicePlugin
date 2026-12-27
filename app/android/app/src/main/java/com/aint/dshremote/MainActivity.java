@@ -43,6 +43,8 @@ public class MainActivity extends Activity implements ScreenHost, LiveLink.Liste
     private static final int REQ_PICK_FILE = 1001;
     private static final int REQ_NOTIFICATIONS = 1002;
     private static final int REQ_SCAN = 1003;
+    /** Notification tap: open this session's chat instead of the list. */
+    public static final String EXTRA_OPEN_SESSION = "open_session";
 
     private final ExecutorService io = Executors.newSingleThreadExecutor();
     private final Handler main = new Handler(Looper.getMainLooper());
@@ -76,6 +78,7 @@ public class MainActivity extends Activity implements ScreenHost, LiveLink.Liste
         }
 
         handleShareIntent(getIntent());
+        openSessionFromIntent(getIntent());
     }
 
     @Override
@@ -83,6 +86,24 @@ public class MainActivity extends Activity implements ScreenHost, LiveLink.Liste
         super.onNewIntent(intent);
         setIntent(intent);
         handleShareIntent(intent);
+        openSessionFromIntent(intent);
+    }
+
+    /** A pending-card notification opens the session it belongs to. */
+    private void openSessionFromIntent(Intent intent) {
+        if (intent == null) {
+            return;
+        }
+        String sid = intent.getStringExtra(EXTRA_OPEN_SESSION);
+        if (sid == null || sid.isEmpty()) {
+            return;
+        }
+        intent.removeExtra(EXTRA_OPEN_SESSION);
+        if (api == null) {
+            return;
+        }
+        String title = sessions != null ? sessions.titleForSession(sid) : null;
+        showChat(sid, title == null || title.isEmpty() ? "会话" : title);
     }
 
     /**
@@ -154,8 +175,8 @@ public class MainActivity extends Activity implements ScreenHost, LiveLink.Liste
     protected void onResume() {
         super.onResume();
         LiveLink.get().setAppVisible(true);
-        // While the app is in front the plugin holds approvals/questions for the phone; in
-        // the background it hands them to the DSH window immediately.
+        // The foreground service keeps reporting the link while the app is alive (foreground
+        // or background), so takeover no longer depends on being in front.
         sendPresence(true);
         if (sessionsVisible() && api != null) sessions.loadSessions();
     }
@@ -163,7 +184,7 @@ public class MainActivity extends Activity implements ScreenHost, LiveLink.Liste
     @Override
     protected void onPause() {
         LiveLink.get().setAppVisible(false);
-        sendPresence(false);
+        // Deliberately no presence(false): backgrounding must not cancel takeover.
         super.onPause();
     }
 
@@ -176,7 +197,7 @@ public class MainActivity extends Activity implements ScreenHost, LiveLink.Liste
             try {
                 current.presence(visible);
             } catch (Exception ignored) {
-                // Best effort: the plugin treats silence as "not in front".
+                // Best effort: the service heartbeat retries while the app is linked.
             }
         });
     }

@@ -61,6 +61,12 @@ public final class UiKit {
                     return "尝试次数过多，请稍后再试";
                 case "unauthorized":
                     return "登录已失效，请重新配对";
+                case "session-active":
+                    return "会话正在运行，需要先停止";
+                case "session-create-failed":
+                    return "无法新建会话";
+                case "archive-failed":
+                    return "归档失败";
                 default:
                     return "请求失败：" + code;
             }

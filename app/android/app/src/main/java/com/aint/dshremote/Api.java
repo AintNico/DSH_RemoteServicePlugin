@@ -145,6 +145,36 @@ public final class Api {
         return request(path, "GET", null);
     }
 
+    /** Creates one new session inside a workspace, the same way the DSH sidebar does. */
+    public String createSession(String workspaceId) throws IOException {
+        try {
+            JSONObject body = new JSONObject();
+            body.put("workspaceId", workspaceId);
+            JSONObject result = request("/api/workspaces/" + enc(workspaceId) + "/sessions", "POST", body);
+            return result.optString("sessionId", "");
+        } catch (JSONException error) {
+            throw new IOException(error);
+        }
+    }
+
+    /**
+     * Archive or restore one session (the workspaceController calls the DSH UI uses).
+     * Pass {@code stopActivity} only after the user confirmed stopping a running session.
+     */
+    public JSONObject setArchived(String sessionId, boolean archived, boolean stopActivity)
+            throws IOException {
+        try {
+            JSONObject body = new JSONObject();
+            body.put("archived", archived);
+            if (stopActivity) {
+                body.put("stopActivity", true);
+            }
+            return request("/api/sessions/" + enc(sessionId) + "/archive", "POST", body);
+        } catch (JSONException error) {
+            throw new IOException(error);
+        }
+    }
+
     public JSONArray messages(String sessionId) throws IOException {
         return messagesPayload(sessionId, 0, 0, 0, false).optJSONArray("messages");
     }

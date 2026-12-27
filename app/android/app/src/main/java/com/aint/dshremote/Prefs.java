@@ -58,6 +58,25 @@ public final class Prefs {
         prefs.edit().putBoolean("showInjected", show).apply();
     }
 
+    /** Unsent input per session, so leaving the chat does not throw the draft away. */
+    public String draft(String sessionId) {
+        if (sessionId == null || sessionId.isEmpty()) {
+            return "";
+        }
+        return prefs.getString("draft:" + sessionId, "");
+    }
+
+    public void setDraft(String sessionId, String text) {
+        if (sessionId == null || sessionId.isEmpty()) {
+            return;
+        }
+        if (text == null || text.isEmpty()) {
+            prefs.edit().remove("draft:" + sessionId).apply();
+        } else {
+            prefs.edit().putString("draft:" + sessionId, text).apply();
+        }
+    }
+
     /** Workspaces the user pinned on this phone, independent of the computer's own order. */
     public boolean isWorkspacePinned(String workspaceId) {
         return pinnedWorkspaces().contains(workspaceId);

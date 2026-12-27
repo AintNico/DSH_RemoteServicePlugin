@@ -11,6 +11,8 @@ import android.graphics.BitmapFactory;
 import android.net.Uri;
 import android.os.Build;
 import android.provider.OpenableColumns;
+import android.text.Editable;
+import android.text.TextWatcher;
 import android.view.ActionMode;
 import android.view.Menu;
 import android.view.MenuItem;
@@ -136,6 +138,28 @@ public final class ChatScreen {
 
         titleView.setText(sessionTitle == null ? "" : sessionTitle);
         chatStatus.setText(host.link().connected() ? "已连接" : "连接中…");
+
+        // Drafts survive leaving the chat: restore what was typed last time, then keep it
+        // saved on every keystroke (clearing the box on send clears the draft too).
+        composer.setText(host.prefs().draft(sessionId));
+        if (composer.getText().length() > 0) {
+            composer.setSelection(composer.getText().length());
+        }
+        composer.addTextChangedListener(new TextWatcher() {
+            @Override
+            public void beforeTextChanged(CharSequence s, int start, int count, int after) {
+            }
+
+            @Override
+            public void onTextChanged(CharSequence s, int start, int before, int count) {
+            }
+
+            @Override
+            public void afterTextChanged(Editable s) {
+                host.prefs().setDraft(sessionId, s.toString());
+            }
+        });
+
         back.setOnClickListener(v -> onBack.run());
         clearAttachment.setOnClickListener(v -> clearPending());
 

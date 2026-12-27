@@ -201,9 +201,87 @@ public final class SessionsScreen {
             host.prefs().setWorkspacePinned(workspaceId, !pinned);
             rebuildRows();
         });
+        addMenuRow(items, R.drawable.ic_add, "新建会话", popup, () -> createSessionIn(workspaceId));
 
         // Anchor just below the touched row so the menu never covers the title it acts on.
         popup.showAsDropDown(anchor, host.dp(8), 0);
+    }
+
+    /** Creates one session inside this workspace (DSH's own session.create) and opens it. */
+    private void createSessionIn(String workspaceId) {
+        if (host.api() == null) {
+            return;
+        }
+        host.io().execute(() -> {
+            try {
+                String created = host.api().createSession(workspaceId);
+                if (created == null || created.isEmpty()) {
+                    throw new Exception("没有拿到新会话 id");
+                }
+                host.main().post(() -> host.showChat(created, "新会话"));
+            } catch (Exception exception) {
+                host.main().post(() -> Toast.makeText(host.activity(),
+                        "新建会话失败：" + host.friendly(exception), Toast.LENGTH_LONG).show());
+            }
+        });
+    }
+
+    /** Long-press on a session: archive it (or bring it back out of the archive). */
+    private void showSessionMenu(View anchor, JSONObject session) {
+        final String id = session.optString("id");
+        if (id.isEmpty()) {
+            return;
+        }
+        boolean archived = session.optBoolean("archived");
+
+        View content = host.activity().getLayoutInflater()
+                .inflate(R.layout.view_context_menu, null, false);
+        LinearLayout items = content.findViewById(R.id.menu_items);
+        PopupWindow popup = new PopupWindow(content,
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, true);
+        popup.setBackgroundDrawable(null);
+        popup.setOutsideTouchable(true);
+        popup.setElevation(host.dp(10));
+
+        addMenuRow(items, archived ? R.drawable.ic_unarchive : R.drawable.ic_archive,
+                archived ? "取消归档" : "归档会话", popup, () -> setArchived(session, !archived, false));
+        popup.showAsDropDown(anchor, host.dp(8), 0);
+    }
+
+    /** Calls the DSH archive API; a running session asks for confirmation before stopping it. */
+    private void setArchived(JSONObject session, boolean archived, boolean stopActivity) {
+        if (host.api() == null) {
+            return;
+        }
+        final String id = session.optString("id");
+        host.io().execute(() -> {
+            try {
+                host.api().setArchived(id, archived, stopActivity);
+                host.main().post(() -> {
+                    Toast.makeText(host.activity(), archived ? "已归档" : "已取消归档",
+                            Toast.LENGTH_SHORT).show();
+                    loadSessions(true);
+                });
+            } catch (Exception exception) {
+                String code = exception instanceof Api.ApiException
+                        ? ((Api.ApiException) exception).code() : "";
+                if ("session-active".equals(code) && archived && !stopActivity) {
+                    host.main().post(() -> confirmArchiveRunning(session));
+                } else {
+                    host.main().post(() -> Toast.makeText(host.activity(),
+                            "归档失败：" + host.friendly(exception), Toast.LENGTH_LONG).show());
+                }
+            }
+        });
+    }
+
+    private void confirmArchiveRunning(JSONObject session) {
+        new AlertDialog.Builder(host.activity())
+                .setTitle("会话正在运行")
+                .setMessage("归档会先停止当前的工作，是否继续？")
+                .setPositiveButton("归档并停止", (dialog, which) -> setArchived(session, true, true))
+                .setNegativeButton("取消", null)
+                .show();
     }
 
     private void addMenuRow(LinearLayout container, int iconRes, String label,
@@ -618,6 +696,10 @@ public final class SessionsScreen {
             final String id = session.optString("id");
             final String titleText = UiKit.titleOf(session);
             row.setOnClickListener(v -> host.showChat(id, titleText));
+            row.setOnLongClickListener(v -> {
+                showSessionMenu(row, session);
+                return true;
+            });
             return view;
         }
     }
